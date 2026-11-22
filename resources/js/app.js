@@ -210,6 +210,26 @@ Alpine.store('toasts', {
     },
 });
 
+Alpine.store('clock', {
+    now: Date.now(),
+
+    init() {
+        setInterval(() => {
+            if (!document.hidden) this.now = Date.now();
+        }, 1000);
+    },
+
+    /** 34 dtk, 7 mnt 34 dtk, atau 1 j 5 mnt 34 dtk, dihitung dari waktu mulai (epoch milidetik). */
+    since(startMs) {
+        const total = Math.max(0, Math.floor((this.now - startMs) / 1000));
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+
+        return (h > 0 ? h + ' j ' : '') + (h > 0 || m > 0 ? m + ' mnt ' : '') + s + ' dtk';
+    },
+});
+
 window.toast = (options) => Alpine.store('toasts').push(options);
 window.toastUpdate = (id, patch, timeout) => Alpine.store('toasts').update(id, patch, timeout);
 

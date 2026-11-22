@@ -41,4 +41,11 @@ return [
         'pattern'   => 'staff.cs.reward.*',
         'divisions' => ['cs'],
     ],
+
+    'cs_service' => [
+        'label'     => 'Analisa PND',
+        'route'     => 'staff.cs.service.index',
+        'pattern'   => 'staff.cs.service.*',
+        'divisions' => ['cs'],
+    ],
 ];

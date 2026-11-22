@@ -15,7 +15,8 @@ use App\Http\Controllers\Staff\Cs\MemberController;
 use App\Http\Controllers\Staff\Cs\RewardController;
 use App\Http\Controllers\Staff\Cs\RewardStockInController;
 use App\Http\Controllers\Staff\Cs\RewardStockOutController;
-
+use App\Http\Controllers\Staff\Cs\ServiceAnalysisController;
+use App\Http\Controllers\Staff\Cs\ServiceJobController;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -67,6 +68,16 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff/cs')->name('staff.cs.')
         Route::post('stock-outs', [RewardStockOutController::class, 'store'])->name('stock-outs.store');
         Route::get('members/lookup', [RewardStockOutController::class, 'memberLookup'])->name('members.lookup');
         Route::get('export', [RewardController::class, 'export'])->name('export');
+    });
+    Route::middleware('module:cs_service')->prefix('service')->name('service.')->group(function () {
+        Route::get('/', [ServiceJobController::class, 'index'])->name('index');
+        Route::post('/', [ServiceJobController::class, 'store'])->name('store');
+        Route::get('export', [ServiceJobController::class, 'export'])->name('export');
+        Route::get('products/lookup', [ServiceJobController::class, 'productLookup'])->name('products.lookup');
+        Route::get('analysis', [ServiceAnalysisController::class, 'index'])->name('analysis');
+
+        Route::put('{serviceJob}', [ServiceJobController::class, 'update'])->name('update');
+        Route::patch('{serviceJob}/finish', [ServiceJobController::class, 'finish'])->name('finish');
     });
 });
 

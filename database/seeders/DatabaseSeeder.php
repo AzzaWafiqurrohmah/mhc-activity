@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             MemberSeeder::class,
             RewardSeeder::class,
             ProductSeeder::class,
+            ServiceJobSeeder::class,
         ]);
     }
 }
