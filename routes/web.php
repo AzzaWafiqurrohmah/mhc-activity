@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\PinController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Staff\Cs\MemberController;
+use App\Http\Controllers\Staff\Cs\ProductReturnController;
 use App\Http\Controllers\Staff\Cs\RewardController;
 use App\Http\Controllers\Staff\Cs\RewardStockInController;
 use App\Http\Controllers\Staff\Cs\RewardStockOutController;
@@ -53,7 +54,13 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff/cs')->name('staff.cs.')
         Route::get('member/template', [MemberController::class, 'template'])->name('member.template');
         Route::post('member/import', [MemberController::class, 'import'])->name('member.import');
     });
-    Route::get('claim',  $placeholder('cs_claim'))->middleware('module:cs_claim')->name('claim.index');
+    Route::middleware('module:cs_claim')->prefix('claim')->name('claim.')->group(function () {
+        Route::get('/', [ProductReturnController::class, 'index'])->name('index');
+        Route::post('/', [ProductReturnController::class, 'store'])->name('store');
+        Route::get('export', [ProductReturnController::class, 'export'])->name('export');
+        Route::get('products/lookup', [ProductReturnController::class, 'productLookup'])->name('products.lookup');
+        Route::put('{productReturn}', [ProductReturnController::class, 'update'])->name('update');
+    });
     Route::middleware('module:cs_reward')->prefix('reward')->name('reward.')->group(function () {
         Route::get('/', [RewardController::class, 'index'])->name('index');
         Route::post('/', [RewardController::class, 'store'])->name('store');
