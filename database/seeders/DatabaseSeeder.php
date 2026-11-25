@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             ProductSeeder::class,
             ServiceJobSeeder::class,
             ProductReturnSeeder::class,
+            OnlineSaleSeeder::class,
         ]);
     }
 }

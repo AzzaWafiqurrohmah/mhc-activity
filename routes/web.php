@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\PinController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Staff\Cs\MemberController;
+use App\Http\Controllers\Staff\Cs\OnlineSaleController;
 use App\Http\Controllers\Staff\Cs\ProductReturnController;
 use App\Http\Controllers\Staff\Cs\RewardController;
 use App\Http\Controllers\Staff\Cs\RewardStockInController;
@@ -45,7 +46,16 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff/cs')->name('staff.cs.')
     ]);
 
     Route::get('do',$placeholder('cs_do'))->middleware('module:cs_do')->name('do.index');
-    Route::get('wa',$placeholder('cs_wa'))->middleware('module:cs_wa')->name('wa.index');
+    Route::middleware('module:cs_wa')->prefix('wa')->name('wa.')->group(function () {
+        Route::get('/', [OnlineSaleController::class, 'index'])->name('index');
+        Route::post('/', [OnlineSaleController::class, 'store'])->name('store');
+        Route::get('export', [OnlineSaleController::class, 'export'])->name('export');
+        Route::get('products/lookup', [OnlineSaleController::class, 'productLookup'])->name('products.lookup');
+        Route::get('members/lookup', [OnlineSaleController::class, 'memberLookup'])->name('members.lookup');
+        Route::put('{onlineSale}', [OnlineSaleController::class, 'update'])->name('update');
+        Route::get('create', [OnlineSaleController::class, 'create'])->name('create');
+        Route::get('{onlineSale}/edit', [OnlineSaleController::class, 'edit'])->name('edit');
+    });
     Route::middleware('module:cs_member')->group(function () {
         Route::get('member', [MemberController::class, 'index'])->name('member.index');
         Route::post('member', [MemberController::class, 'store'])->name('member.store');

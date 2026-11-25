@@ -41,8 +41,12 @@
 </head>
 <body class="min-h-screen bg-page text-slate-800 antialiased">
 
-<header class="header-accent border-b border-slate-200 bg-white">
-    <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
+<header x-data="{ scrolled: false }"
+        @scroll.window="scrolled = window.scrollY > 4"
+        :class="scrolled ? 'shadow-md' : ''"
+        class="header-accent sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur transition-shadow">
+    
+        <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
 
         {{-- Kiri: logo --}}
         <div class="flex items-center gap-3">
