@@ -130,13 +130,15 @@
         <div id="table-area" @click="onPageClick($event)"
              :class="loading ? 'opacity-50' : ''" class="transition-opacity">
 
+            <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <thead class="bg-[var(--brand-soft)] text-xs uppercase tracking-wide text-slate-700">
                     <tr>
                         <th class="px-5 py-3">Karyawan</th>
                         <th class="px-5 py-3">Divisi</th>
-                        <th class="px-5 py-3">Status</th>
+                        <th class="px-5 py-3">Shift</th>
                         <th class="px-5 py-3">Tugas dikerjakan</th>
+                        <th class="px-5 py-3">Kendala / catatan</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -149,8 +151,8 @@
 
                         {{-- Pemisah per tanggal --}}
                         @if ($dateKey !== $prevDate)
-                            <tr class="border-t border-slate-200 bg-slate-50/80 first:border-t-0">
-                                <td colspan="4" class="px-5 py-2">
+                            <tr class="border-t border-slate-200 bg-amber-50 first:border-t-0">
+                                <td colspan="5" class="px-5 py-2">
                                     <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
                                         <svg class="h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="none"
                                              stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
@@ -177,8 +179,8 @@
                             {{-- Karyawan --}}
                             <td class="px-5 py-3">
                                 <div class="flex items-center gap-3">
-                                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100
-                                                 text-xs font-semibold text-slate-600">
+                                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--brand-soft)]
+                                                 text-xs font-semibold text-slate-700">
                                         {{ $initials($log->user->name) }}
                                     </span>
                                     <div class="min-w-0">
@@ -194,51 +196,53 @@
                             <td class="whitespace-nowrap px-5 py-3">
                                 @if ($isOff)
                                     <span class="badge badge-gray">Off</span>
+                                @elseif ($log->shift)
+                                    <span class="rounded-full px-2.5 py-0.5 text-xs font-medium
+                                                 {{ $log->shift->value === 'morning' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800' }}">
+                                        {{ $log->shift->label() }}
+                                    </span>
                                 @else
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="badge badge-green">Masuk</span>
-                                        @if ($log->shift)
-                                            <span class="badge badge-blue">{{ $log->shift->label() }}</span>
+                                    <span class="text-slate-400">-</span>
+                                @endif
+                            </td>
+
+                            {{-- Tugas: tampil 2, sisanya lewat +N --}}
+                            <td class="px-5 py-3">
+                                @if ($isOff || $log->tasks->isEmpty())
+                                    <span class="text-slate-400">-</span>
+                                @else
+                                    @php $hiddenCount = max(0, $log->tasks->count() - 2); @endphp
+
+                                    <div class="flex flex-wrap items-center gap-1.5" x-data="{ open: false }">
+                                        @foreach ($log->tasks->sortBy('sort_order')->values() as $task)
+                                            <span @if ($loop->index >= 2) x-show="open" x-cloak @endif
+                                                  class="rounded px-2 py-0.5 text-xs
+                                                         {{ $task->type === \App\TaskType::Routine ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800' }}">
+                                                {{ $task->name }}
+                                            </span>
+                                        @endforeach
+
+                                        @if ($hiddenCount > 0)
+                                            <button type="button" @click="open = !open"
+                                                    class="text-xs font-medium text-slate-500 underline"
+                                                    x-text="open ? 'tutup' : '+{{ $hiddenCount }}'"></button>
                                         @endif
                                     </div>
                                 @endif
                             </td>
 
-                            {{-- Tugas --}}
+                            {{-- Kendala / catatan --}}
                             <td class="px-5 py-3">
-                                @if ($isOff)
-                                    <span class="text-slate-400">Libur</span>
-                                @elseif ($log->tasks->isEmpty() && ! $log->other_note)
-                                    <span class="text-slate-400">-</span>
+                                @if (! $isOff && $log->other_note)
+                                    <p class="max-w-xs rounded bg-orange-50 px-2.5 py-1.5 text-xs text-slate-700">{{ $log->other_note }}</p>
                                 @else
-                                    @if ($log->tasks->isNotEmpty())
-                                        <div class="flex flex-wrap gap-1.5">
-                                            @foreach ($log->tasks as $task)
-                                                <span class="inline-flex items-center gap-1.5 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
-                                                    <span class="h-1.5 w-1.5 shrink-0 rounded-full
-                                                        {{ $task->type === \App\TaskType::Routine ? 'bg-blue-500' : 'bg-amber-500' }}"></span>
-                                                    {{ $task->name }}
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    @endif
-
-                                    @if ($log->other_note)
-                                        <p class="{{ $log->tasks->isNotEmpty() ? 'mt-2' : '' }} flex items-start gap-1.5 text-xs text-slate-500">
-                                            <svg class="mt-px h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 20 20" fill="none"
-                                                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                                                 stroke-linejoin="round">
-                                                <path d="M4 4h12v9H8l-4 3V4z"/>
-                                            </svg>
-                                            <span><span class="font-medium">Keterangan:</span> {{ $log->other_note }}</span>
-                                        </p>
-                                    @endif
+                                    <span class="text-slate-400">-</span>
                                 @endif
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-5 py-16 text-center">
+                            <td colspan="5" class="px-5 py-16 text-center">
                                 <svg class="mx-auto h-10 w-10 text-slate-300" viewBox="0 0 20 20" fill="none"
                                      stroke="currentColor" stroke-width="1.2" stroke-linecap="round"
                                      stroke-linejoin="round">
@@ -252,6 +256,7 @@
                     @endforelse
                 </tbody>
             </table>
+            </div>
 
             <div class="flex flex-col gap-3 border-t border-slate-200 px-5 py-3 text-sm text-slate-500
                         sm:flex-row sm:items-center sm:justify-between">

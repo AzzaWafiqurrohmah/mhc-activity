@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 
 class TodayController extends Controller
 {
-    private const PER_PAGE_OPTIONS = [10, 25, 50];
+    private const PER_PAGE_OPTIONS = [5, 10, 25, 50];
     private const STATUSES = ['empty', 'present', 'off', 'all'];
 
     public function index(Request $request)
@@ -21,8 +21,10 @@ class TodayController extends Controller
         $date    = $this->parseDate($request->query('date'));
         $isToday = $date->isToday();
 
-        $perPage = (int) $request->query('per_page');
-        $perPage = in_array($perPage, self::PER_PAGE_OPTIONS, true) ? $perPage : 25;
+        $perPage = (int) $request->query('per_page', 5);
+        if (! in_array($perPage, self::PER_PAGE_OPTIONS, true)) {
+            $perPage = 5;
+        }
 
         $search = trim((string) $request->query('q'));
 

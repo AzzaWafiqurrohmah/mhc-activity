@@ -305,12 +305,19 @@
                                     @if (! $log || ($log->tasks->isEmpty() && ! $log->other_note))
                                         <span class="text-slate-400">-</span>
                                     @else
-                                        <div class="flex flex-wrap gap-1.5">
-                                            @foreach ($log->tasks as $task)
-                                                <span class="badge {{ $task->type === \App\TaskType::Routine ? 'badge-blue' : 'badge-amber' }}">
-                                                    {{ $task->name }}
-                                                </span>
+                                        @php $hiddenCount = max(0, $log->tasks->count() - 2); @endphp
+
+                                        <div class="flex flex-wrap items-center gap-1.5" x-data="{ open: false }">
+                                            @foreach ($log->tasks->sortBy('sort_order')->values() as $task)
+                                                <span @if ($loop->index >= 2) x-show="open" x-cloak @endif
+                                                      class="rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">{{ $task->name }}</span>
                                             @endforeach
+
+                                            @if ($hiddenCount > 0)
+                                                <button type="button" @click="open = !open"
+                                                        class="text-xs font-medium text-slate-500 underline"
+                                                        x-text="open ? 'tutup' : '+{{ $hiddenCount }}'"></button>
+                                            @endif
                                         </div>
 
                                         @if ($log->other_note)
