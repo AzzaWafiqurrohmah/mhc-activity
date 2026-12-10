@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             ProductReturnSeeder::class,
             OnlineSaleSeeder::class,
             RewardRuleSeeder::class,
+            ComplaintSeeder::class,
         ]);
     }
 }

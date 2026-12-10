@@ -10,6 +10,7 @@ use App\Http\Controllers\Sm\RecapController;
 use App\Http\Controllers\Admin\TaskController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\PinController;
+use App\Http\Controllers\Staff\Cs\ComplaintController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Staff\Cs\MemberController;
 use App\Http\Controllers\Staff\Cs\OnlineSaleController;
@@ -107,6 +108,14 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff/cs')->name('staff.cs.')
 
         Route::put('{serviceJob}', [ServiceJobController::class, 'update'])->name('update');
         Route::patch('{serviceJob}/finish', [ServiceJobController::class, 'finish'])->name('finish');
+    });
+
+    Route::prefix('complaint')->name('complaint.')->group(function () {
+        Route::get('/', [ComplaintController::class, 'index'])->name('index');
+        Route::get('/analisis', [ComplaintController::class, 'analysis'])->name('analysis');
+        Route::get('/produk-lookup', [ComplaintController::class, 'productLookup'])->name('products.lookup');
+        Route::post('/', [ComplaintController::class, 'store'])->name('store');
+        Route::put('/{complaint}', [ComplaintController::class, 'update'])->name('update');
     });
 });
 

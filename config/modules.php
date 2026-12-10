@@ -29,9 +29,15 @@ return [
     ],
 
     'cs_claim' => [
-        'label'     => 'Komplain, Retur & Garansi',
+        'label'     => 'Return Produk (Claim)',
         'route'     => 'staff.cs.claim.index',
         'pattern'   => 'staff.cs.claim.*',
+        'divisions' => ['cs'],
+    ],
+    'cs_complaint' => [
+        'label'     => 'Komplain',
+        'route'     => 'staff.cs.complaint.index',
+        'pattern'   => 'staff.cs.complaint.*',
         'divisions' => ['cs'],
     ],
 
