@@ -17,6 +17,8 @@ return new class extends Migration
             $table->string('type', 100);
             $table->unsignedInteger('stock')->default(0);
             $table->unsignedInteger('min_stock')->default(5);
+            $table->boolean('is_active')->default(true);
+            $table->string('choice_group', 100)->nullable(); 
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();

@@ -10,7 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Reward extends Model
 {
-    protected $fillable = ['brand', 'type', 'stock', 'min_stock', 'created_by', 'updated_by'];
+    protected $fillable = [
+        'brand', 'type', 'stock', 'min_stock', 'is_active', 'choice_group', 'created_by', 'updated_by',  // + is_active, choice_group
+    ];
+
+    // NEW
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
 
     public function status(): StockStatus
     {
@@ -24,6 +32,7 @@ class Reward extends Model
 
     public function stockIns(): HasMany  { return $this->hasMany(RewardStockIn::class); }
     public function stockOuts(): HasMany { return $this->hasMany(RewardStockOut::class); }
+    public function rules(): HasMany     { return $this->hasMany(RewardRule::class)->orderBy('id'); }  // NEW
 
     public function label(): string { return "{$this->brand} {$this->type}"; }
 

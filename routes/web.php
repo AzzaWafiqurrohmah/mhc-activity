@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Staff\Cs\MemberController;
 use App\Http\Controllers\Staff\Cs\OnlineSaleController;
 use App\Http\Controllers\Staff\Cs\ProductReturnController;
+use App\Http\Controllers\Staff\Cs\RewardCheckController;
 use App\Http\Controllers\Staff\Cs\RewardController;
+use App\Http\Controllers\Staff\Cs\RewardRuleController;
 use App\Http\Controllers\Staff\Cs\RewardStockInController;
 use App\Http\Controllers\Staff\Cs\RewardStockOutController;
 use App\Http\Controllers\Staff\Cs\ServiceAnalysisController;
@@ -84,6 +86,16 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff/cs')->name('staff.cs.')
         Route::get('stock-outs/export', [RewardStockOutController::class, 'export'])->name('stock-outs.export');
         Route::post('stock-outs', [RewardStockOutController::class, 'store'])->name('stock-outs.store');
         Route::get('members/lookup', [RewardStockOutController::class, 'memberLookup'])->name('members.lookup');
+        Route::get('rules', [RewardRuleController::class, 'index'])->name('rules.index');
+
+        Route::get('rules/check', RewardCheckController::class)->name('rules.check');
+
+        Route::post('rules', [RewardRuleController::class, 'store'])->name('rules.store');
+
+        Route::put('rules/{rule}', [RewardRuleController::class, 'update'])->name('rules.update');
+
+        Route::delete('rules/{rule}', [RewardRuleController::class, 'destroy'])->name('rules.destroy');
+        Route::put('{reward}/rule-settings', [RewardRuleController::class, 'settings'])->name('rules.settings');
         Route::get('export', [RewardController::class, 'export'])->name('export');
     });
     Route::middleware('module:cs_service')->prefix('service')->name('service.')->group(function () {
