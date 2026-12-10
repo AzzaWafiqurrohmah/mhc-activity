@@ -13,7 +13,9 @@
 
     $startEditing = $log === null || old('_editing');
 
-    $pct = $totalDays > 0 ? min(100, round($filledDays / $totalDays * 100)) : 0;
+    $missedDays  = max(0, $totalDays - $filledDays);
+    $shiftColors = ['morning' => 'bg-amber-100 text-amber-800', 'afternoon' => 'bg-sky-100 text-sky-800'];
+    $shiftActive = ['morning' => 'border-amber-400 bg-amber-100 text-amber-800', 'afternoon' => 'border-sky-400 bg-sky-100 text-sky-800'];
 @endphp
 
 <div class="mx-auto max-w-3xl"
@@ -67,15 +69,12 @@
             <p class="text-sm text-slate-500">{{ $today->copy()->locale('id')->translatedFormat('l, d F Y') }}</p>
         </div>
 
-        <div class="w-48">
-            <p class="text-sm text-slate-500">
-                Terisi bulan ini:
-                <span class="font-semibold text-slate-800">{{ $filledDays }}/{{ $totalDays }}</span> hari
-            </p>
-            <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
-                <div class="h-full rounded-full bg-[var(--brand)]" style="width: {{ $pct }}%"></div>
-            </div>
-        </div>
+        <p class="text-sm text-slate-500">
+            Bulan ini:
+            <span class="font-semibold text-slate-800">{{ $filledDays }} hari terisi</span>
+            &middot;
+            <span class="font-semibold {{ $missedDays > 0 ? 'text-red-600' : 'text-slate-800' }}">{{ $missedDays }} terlewat</span>
+        </p>
     </div>
 
     {{-- ============ FORM (belum isi, atau sedang edit dalam 15 menit) ============ --}}
@@ -130,7 +129,7 @@
                             <div class="grid grid-cols-2 gap-2">
                                 @foreach ($shiftLabels as $value => $label)
                                     <label class="cursor-pointer rounded-md border px-3 py-2 text-center text-sm font-medium"
-                                           :class="shift === '{{ $value }}' ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-slate-300'">
+                                           :class="shift === '{{ $value }}' ? '{{ $shiftActive[$value] }}' : 'border-slate-300'">
                                         <input type="radio" name="shift" value="{{ $value }}" x-model="shift"
                                                :disabled="status !== 'present'" class="sr-only">
                                         {{ $label }}
@@ -160,7 +159,7 @@
 
                             @if ($tasks->isEmpty())
                                 <p class="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-500">
-                                    Divisi kamu belum punya tugas aktif. Hubungi admin, atau isi keterangan tambahan di bawah.
+                                    Divisi kamu belum punya tugas aktif. Hubungi admin, atau isi kendala / catatan di bawah.
                                 </p>
                             @else
                                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -186,11 +185,12 @@
 
                         <div>
                             <label for="other-note" class="mb-1.5 block text-sm font-medium">
-                                Keterangan tambahan <span class="font-normal text-slate-400">(opsional)</span>
+                                Kendala / catatan <span class="font-normal text-slate-400">(opsional)</span>
                             </label>
-                            <input id="other-note" type="text" name="other_note" value="{{ $oldNote }}" maxlength="200"
-                                   :disabled="status !== 'present'" autocomplete="off"
-                                   class="field w-full" placeholder="Contoh: bantu bongkar muat barang di gudang">
+                            <textarea id="other-note" name="other_note" rows="2" maxlength="200"
+                                      :disabled="status !== 'present'"
+                                      class="field w-full" style="height: auto"
+                                      placeholder="Contoh: komplain barang rusak, masih nunggu gudang">{{ $oldNote }}</textarea>
                             @error('other_note')
                                 <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
                             @enderror
@@ -235,13 +235,13 @@
                 @else
                     <div class="flex items-center gap-2">
                         <span class="badge badge-green">Masuk</span>
-                        <span class="badge badge-blue">Shift {{ $shiftLabels[$log->shift->value] ?? '-' }}</span>
+                        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{ $shiftColors[$log->shift?->value ?? ''] ?? 'bg-slate-100 text-slate-600' }}">Shift {{ $shiftLabels[$log->shift?->value ?? ''] ?? '-' }}</span>
                     </div>
 
                     @if ($log->tasks->isNotEmpty())
                         <div class="flex flex-wrap gap-1.5">
                             @foreach ($log->tasks->sortBy('sort_order') as $task)
-                                <span class="inline-flex items-center gap-1.5 rounded bg-slate-100 px-2.5 py-1 text-sm text-slate-700">
+                                <span class="inline-flex items-center gap-1.5 rounded bg-emerald-100 px-2.5 py-1 text-sm text-emerald-800">
                                     <svg class="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 20 20" fill="none"
                                          stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
                                          stroke-linejoin="round"><path d="M4 10l4 4 8-8"/></svg>
@@ -253,7 +253,7 @@
 
                     @if ($log->other_note)
                         <p class="text-sm text-slate-600">
-                            <span class="font-medium text-slate-500">Keterangan tambahan:</span> {{ $log->other_note }}
+                            <span class="font-medium text-slate-500">Kendala / catatan:</span> {{ $log->other_note }}
                         </p>
                     @endif
                 @endif
