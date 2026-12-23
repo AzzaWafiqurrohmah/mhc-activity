@@ -41,128 +41,34 @@
 </head>
 <body class="min-h-screen bg-page text-slate-800 antialiased">
 
-<header x-data="{ scrolled: false }"
-        @scroll.window="scrolled = window.scrollY > 4"
-        :class="scrolled ? 'shadow-md' : ''"
-        class="header-accent sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur transition-shadow">
-    
-        <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
+<div x-data="{ sidebar: false }" @keydown.escape.window="sidebar = false">
 
-        {{-- Kiri: logo --}}
-        <div class="flex items-center gap-3">
-            <div class="bg-brand-gradient grid h-9 w-9 place-items-center rounded-md font-bold text-white">M</div>
-            <div class="hidden sm:block">
-                <p class="text-sm font-semibold leading-tight">Millenium Home Center</p>
-                <p class="text-xs text-slate-500">Activity Tracker</p>
-            </div>
-        </div>
+    {{-- Topbar, cuma muncul di HP/tablet --}}
+    <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
+        <button type="button" @click="sidebar = true" aria-label="Buka menu"
+                class="rounded-md p-2 text-slate-600 hover:bg-slate-50">
+            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+        </button>
+        <p class="text-sm font-semibold">Millenium Home Center</p>
+    </header>
 
-        {{-- Kanan: menu, lalu user --}}
-        <div class="flex h-full items-center gap-8">
-            <nav class="flex h-full items-stretch gap-6">
-                @foreach ($menus as [$label, $route, $pattern])
-                    @if (Route::has($route))
-                        <a href="{{ route($route) }}"
-                           class="nav-link {{ request()->routeIs($pattern) ? 'nav-link-active' : '' }}">
-                            {{ $label }}
-                        </a>
-                    @endif
-                @endforeach
-                @if (count($modules))
-                    @php
-                        $reportActive = collect($modules)->contains(fn ($m) => request()->routeIs($m['pattern']));
-                    @endphp
+    @include('partials.sidebar')
 
-                    <div class="relative flex h-full items-stretch"
-                        x-data="{ open: false }"
-                        @click.outside="open = false"
-                        @keydown.escape.window="open = false">
+    <div class="lg:pl-64">
+        <main class="mx-auto max-w-6xl px-6 py-8">
+            @if (session('success'))
+                <div x-data x-init="window.toast({ type: 'success', title: 'Berhasil', message: @js(session('success')) })"></div>
+            @endif
 
-                        <button type="button" @click="open = !open"
-                                class="nav-link gap-1 {{ $reportActive ? 'nav-link-active' : '' }}">
-                            Report
-                            <svg class="h-4 w-4 transition" :class="open ? 'rotate-180' : ''" viewBox="0 0 20 20"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M5 8l5 5 5-5"/>
-                            </svg>
-                        </button>
+            @error('alert')
+                <div x-data x-init="window.toast({ type: 'error', title: 'Tidak bisa diproses', message: @js($message) })"></div>
+            @enderror
 
-                        <div x-show="open" x-cloak x-transition.origin.top
-                            class="absolute left-0 top-full z-40 mt-1 w-64 rounded-lg border border-slate-200 bg-white py-1.5 shadow-lg">
-                            @foreach ($modules as $m)
-                                <a href="{{ route($m['route']) }}"
-                                class="block px-4 py-2.5 text-sm font-medium
-                                        {{ request()->routeIs($m['pattern'])
-                                                ? 'bg-[var(--brand-soft)] text-[var(--brand-dark)]'
-                                                : 'text-slate-700 hover:bg-slate-50' }}">
-                                    {{ $m['label'] }}
-                                </a>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-            </nav>
-
-            {{-- User: nama + avatar inisial, klik untuk buka menu --}}
-            <div class="relative border-l border-slate-200 pl-6"
-                 x-data="{ menu: false }"
-                 @click.outside="menu = false"
-                 @keydown.escape.window="menu = false">
-
-                <button type="button" @click="menu = !menu"
-                        class="flex items-center gap-3 rounded-md py-1 pl-2 pr-1 transition-colors hover:bg-slate-50"
-                        :aria-expanded="menu" aria-haspopup="true">
-                    <span class="text-right leading-tight">
-                        <span class="block text-sm font-medium">{{ $user->name }}</span>
-                        <span class="block text-xs text-slate-500">
-                            {{ $user->role->label() }}@if ($user->division) · {{ $user->division->name }}@endif
-                        </span>
-                    </span>
-
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--brand)]
-                                 bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]">
-                        {{ $initials }}
-                    </span>
-
-                    <svg class="h-4 w-4 text-slate-400 transition-transform" :class="menu ? 'rotate-180' : ''"
-                         viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
-                         stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
-                </button>
-
-                <div x-show="menu" x-cloak x-transition.origin.top.right
-                     class="card absolute right-0 top-full z-40 mt-2 w-44 overflow-hidden py-1 shadow-lg">
-                    <button type="button"
-                            @click="menu = false; $dispatch('open-pin')"
-                            class="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
-                        Ubah PIN
-                    </button>
-
-                    <div class="my-1 border-t border-slate-100"></div>
-
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit"
-                                class="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-red-50 hover:text-red-600">
-                            Keluar
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
+            @yield('content')
+        </main>
     </div>
-</header>
-
-<main class="mx-auto max-w-6xl px-6 py-8">
-    @if (session('success'))
-    <div x-data x-init="window.toast({ type: 'success', title: 'Berhasil', message: @js(session('success')) })"></div>
-@endif
-
-@error('alert')
-    <div x-data x-init="window.toast({ type: 'error', title: 'Tidak bisa diproses', message: @js($message) })"></div>
-@enderror
-
-    @yield('content')
-</main>
+</div>
 
 {{-- Modal ubah PIN (semua role). Error memakai bag "pin" supaya tidak bentrok dengan form lain. --}}
 <div x-data="{
