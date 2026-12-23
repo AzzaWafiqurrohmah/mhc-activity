@@ -7,6 +7,8 @@
     $m  = old('_modal');
     $me = auth()->user()->name;
     $pick = fn (string $key, $default = '') => $m === 'out' ? old($key, $default) : $default;
+    $approvers     = \App\Approver::options();                                         // mod/sm/rm => label
+    $rewardSources = $rewards->mapWithKeys(fn ($r) => [$r->id => $r->source->value]);   // id => brand|store
 @endphp
 
 <div
@@ -15,6 +17,7 @@
         found: null,
         looking: false,
         lookupUrl: @js(route('staff.cs.reward.members.lookup')),
+        rewardSources: @js($rewardSources),
         f: {
             given_on:       @js($pick('given_on', $today)),
             receipt_no:     @js($pick('receipt_no')),
@@ -25,10 +28,13 @@
             reward_id:      @js($pick('reward_id')),
             quantity:       @js($pick('quantity')),
             notes:          @js($pick('notes')),
+            approved_by:    @js($pick('approved_by')),
         },
+        get isStore() { return this.rewardSources[this.f.reward_id] === 'store'; },
+        get hasAcc()  { return this.isStore || this.f.approved_by !== ''; },
         openForm() {
             this.f = { given_on: @js($today), receipt_no: '', member_no: '', member_name: '', phone: '',
-                       purchase_total: '', reward_id: '', quantity: '', notes: '' };
+                       purchase_total: '', reward_id: '', quantity: '', notes: '', approved_by: '' };
             this.found = null;
             this.open = true;
             this.$nextTick(() => this.$refs.first.focus());
@@ -86,6 +92,7 @@
             filters: {
                 brand: @js($filters['brand']), type: @js($filters['type']), cs: @js($filters['cs']),
                 from: @js($filters['from']), to: @js($filters['to']),
+                source: @js(request('source', '')), acc: @js(request('acc', '')),
                 sort: @js($sort),
             },
             regions: ['reward-list'],
@@ -129,6 +136,18 @@
                             @click="filters.cs = filters.cs === @js($me) ? '' : @js($me); load()">
                         Input saya
                     </button>
+
+                    <button type="button" class="btn btn-sm"
+                            :class="filters.source === 'store' ? 'btn-brand' : 'btn-outline'"
+                            @click="filters.source = filters.source === 'store' ? '' : 'store'; load()">
+                        Hadiah toko
+                    </button>
+
+                    <button type="button" class="btn btn-sm"
+                            :class="filters.acc === 'any' ? 'btn-brand' : 'btn-outline'"
+                            @click="filters.acc = filters.acc === 'any' ? '' : 'any'; load()">
+                        Di luar ketentuan
+                    </button>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
@@ -150,6 +169,15 @@
                         <option value="">Semua CS</option>
                         @foreach ($csNames as $name)
                             <option value="{{ $name }}">{{ $name }}</option>
+                        @endforeach
+                    </select>
+
+                    <select x-model="filters.acc" @change="load()" class="field">
+                        <option value="">Semua acc</option>
+                        <option value="none">Sesuai ketentuan</option>
+                        <option value="any">Pakai acc (semua)</option>
+                        @foreach ($approvers as $value => $text)
+                            <option value="{{ $value }}">Acc {{ $text }}</option>
                         @endforeach
                     </select>
 
@@ -198,10 +226,21 @@
                                     <span class="font-mono">{{ $out->member_no ?: '-' }}</span> · {{ $out->phone ?: '-' }}
                                 </p>
                             </div>
-                            <p class="text-[15px] font-medium text-slate-800">Rp {{ number_format($out->purchase_total, 0, ',', '.') }}</p>
                             <div class="text-[15px]">
-                                <p class="font-semibold text-[#3B2E1A]">{{ $out->reward->label() }}</p>
+                                <p class="font-medium text-slate-800">Rp {{ number_format($out->purchase_total, 0, ',', '.') }}</p>
+                                <p class="text-[12px] text-slate-400">{{ $out->isOutsideRule() ? 'total seluruh struk' : 'total belanja brand' }}</p>
+                            </div>
+                            <div class="text-[15px]">
+                                <p class="font-semibold text-[#3B2E1A]">
+                                    {{ $out->reward->label() }}
+                                    @if ($out->reward->isStoreGift())
+                                        <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-amber-800">Toko</span>
+                                    @endif
+                                </p>
                                 <p class="text-[13px] text-slate-500">Jumlah: <b>{{ number_format($out->quantity, 0, ',', '.') }}</b></p>
+                                @if ($out->approved_by)
+                                    <p class="text-[13px] text-slate-500">Acc: <b class="text-[#946A32]">{{ $out->approved_by->label() }}</b></p>
+                                @endif
                             </div>
                             <p class="text-[15px] text-slate-700">{{ $out->notes ?: '-' }}</p>
                             <p class="text-[15px] text-slate-700">{{ $out->created_by_name }}</p>
@@ -285,7 +324,8 @@
                 </div>
 
                 <div>
-                    <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Total belanja (Rp)</label>
+                    <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]"
+                           x-text="hasAcc ? 'Total belanja seluruh struk (Rp)' : 'Total belanja produk brand hadiah (Rp)'">Total belanja (Rp)</label>
                     <input type="text" name="purchase_total" x-model="f.purchase_total" inputmode="numeric" class="field w-full"
                            @input="f.purchase_total = f.purchase_total.replace(/\D/g, '')" autocomplete="off">
                     <p class="mt-1 text-xs text-red-600">{{ $errors->first('purchase_total') }}</p>
@@ -296,10 +336,27 @@
                         <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Hadiah</label>
                         <select name="reward_id" x-model="f.reward_id" class="field w-full">
                             <option value="">Pilih hadiah</option>
-                            @foreach ($rewards as $reward)
-                                <option value="{{ $reward->id }}" @disabled($reward->stock <= 0)>
-                                    {{ $reward->label() }} (stok {{ $reward->stock }})
-                                </option>
+                            @php
+                                $storeRewards = $rewards->filter->isStoreGift();
+                                $brandRewards = $rewards->reject->isStoreGift()->groupBy('brand');
+                            @endphp
+                            @if ($storeRewards->isNotEmpty())
+                                <optgroup label="Hadiah Toko (wajib acc)">
+                                    @foreach ($storeRewards as $reward)
+                                        <option value="{{ $reward->id }}" @disabled($reward->stock <= 0)>
+                                            {{ $reward->type }} (stok {{ $reward->stock }})
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @foreach ($brandRewards as $brandName => $items)
+                                <optgroup label="{{ $brandName }}">
+                                    @foreach ($items as $reward)
+                                        <option value="{{ $reward->id }}" @disabled($reward->stock <= 0)>
+                                            {{ $reward->type }} (stok {{ $reward->stock }})
+                                        </option>
+                                    @endforeach
+                                </optgroup>
                             @endforeach
                         </select>
                         <p class="mt-1 text-xs text-red-600">{{ $errors->first('reward_id') }}</p>
@@ -312,9 +369,23 @@
                 </div>
 
                 <div>
+                    <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Disetujui oleh</label>
+                    <select name="approved_by" x-model="f.approved_by" class="field w-full">
+                        <option value="" x-text="isStore ? 'Pilih yang menyetujui' : 'Sesuai ketentuan (tanpa acc)'"></option>
+                        @foreach ($approvers as $value => $text)
+                            <option value="{{ $value }}">{{ $text }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Hadiah toko dan hadiah di luar ketentuan (termasuk memakai hadiah brand lain) wajib disetujui atasan.
+                    </p>
+                    <p class="mt-1 text-xs text-red-600">{{ $errors->first('approved_by') }}</p>
+                </div>
+
+                <div>
                     <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Keterangan</label>
                     <input type="text" name="notes" x-model="f.notes" class="field w-full" autocomplete="off"
-                           placeholder="Contoh: hadiah dari acc store manager">
+                           :placeholder="hasAcc ? 'Wajib: nama yang meng-acc dan alasan singkat' : 'Opsional'">
                     <p class="mt-1 text-xs text-red-600">{{ $errors->first('notes') }}</p>
                 </div>
 

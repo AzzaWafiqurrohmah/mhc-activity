@@ -24,12 +24,13 @@ class RewardsExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
 
     public function headings(): array
     {
-        return ['Brand', 'Jenis', 'Stok', 'Status'];
+        return ['Jenis Hadiah', 'Brand', 'Jenis', 'Stok', 'Status'];
     }
 
     public function map($reward): array
     {
         return [
+            $reward->source->label(),
             $reward->brand,
             $reward->type,
             $reward->stock,

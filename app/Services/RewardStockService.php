@@ -4,6 +4,7 @@
 namespace App\Services;
 
 use App\Models\Member;
+use App\RewardSource;
 use App\StockStatus;
 use App\Models\Reward;
 use App\Models\RewardStockIn;
@@ -15,11 +16,13 @@ use Illuminate\Validation\ValidationException;
 class RewardStockService
 {
     /** Opening stock is logged as the first stock-in, so stock always equals ins minus outs. */
-    public function create(string $brand, string $type, int $openingStock, User $by, int $minStock = StockStatus::DEFAULT_MIN): Reward
-    {
-        return DB::transaction(function () use ($brand, $type, $openingStock, $by, $minStock) {
+    public function create(
+        string $brand, string $type, int $openingStock, User $by,
+        int $minStock = StockStatus::DEFAULT_MIN, RewardSource $source = RewardSource::Brand,
+    ): Reward {
+        return DB::transaction(function () use ($brand, $type, $openingStock, $by, $minStock, $source) {
             $reward = Reward::create([
-                'brand' => $brand, 'type' => $type, 'stock' => 0,
+                'brand' => $brand, 'type' => $type, 'source' => $source, 'stock' => 0,
                 'min_stock' => $minStock, 'created_by' => $by->id,
             ]);
 
@@ -85,6 +88,7 @@ class RewardStockService
                 'reward_id'       => $reward->id,
                 'quantity'        => $data['quantity'],
                 'notes'           => $data['notes'] ?? null,
+                'approved_by'     => filled($data['approved_by'] ?? null) ? $data['approved_by'] : null,
                 'created_by'      => $by->id,
                 'created_by_name' => $by->name,
             ]);

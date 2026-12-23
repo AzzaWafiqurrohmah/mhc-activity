@@ -9,23 +9,89 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RewardRule extends Model
 {
+    /** Berapa hari sebelum berakhir badge peringatan mulai muncul. */
+    public const ENDING_SOON_DAYS = 7;
+
     protected $fillable = [
         'reward_id', 'type', 'min_amount', 'is_multiple', 'max_qty',
-        'product_note', 'min_qty', 'notes', 'created_by', 'updated_by',
+        'product_note', 'min_qty', 'notes',
+        'valid_from', 'valid_until', 'until_stock_out', 'until_stock_out_by_name', 'until_stock_out_at',
+        'created_by', 'updated_by',
     ];
 
     protected function casts(): array
     {
         return [
-            'type'        => RewardRuleType::class,
-            'min_amount'  => 'integer',
-            'is_multiple' => 'boolean',
-            'max_qty'     => 'integer',
-            'min_qty'     => 'integer',
+            'type'               => RewardRuleType::class,
+            'min_amount'         => 'integer',
+            'is_multiple'        => 'boolean',
+            'max_qty'            => 'integer',
+            'min_qty'            => 'integer',
+            'valid_from'         => 'date',
+            'valid_until'        => 'date',
+            'until_stock_out'    => 'boolean',
+            'until_stock_out_at' => 'datetime',
         ];
     }
 
     public function reward(): BelongsTo { return $this->belongsTo(Reward::class); }
+
+    public function isUpcoming(): bool
+    {
+        return $this->valid_from !== null && $this->valid_from->gt(today());
+    }
+
+    public function isPastPeriod(): bool
+    {
+        return $this->valid_until !== null && $this->valid_until->lt(today());
+    }
+
+    /**
+     * upcoming = belum mulai
+     * running  = sedang berlaku (termasuk yang tanpa batas waktu)
+     * extended = periode sudah lewat, tapi lanjut sampai stok habis dan stok masih ada
+     * expired  = sudah berakhir
+     */
+    public function state(int $stock): string
+    {
+        if ($this->isUpcoming()) {
+            return 'upcoming';
+        }
+
+        if (! $this->isPastPeriod()) {
+            return 'running';
+        }
+
+        return $this->until_stock_out && $stock > 0 ? 'extended' : 'expired';
+    }
+
+    /** Dipakai Cek Hadiah: hanya ketentuan yang berlaku hari ini. */
+    public function isInEffect(int $stock): bool
+    {
+        return in_array($this->state($stock), ['running', 'extended'], true);
+    }
+
+    /** Segera berakhir dan belum diputuskan lanjut sampai stok habis. */
+    public function endsSoon(): bool
+    {
+        return $this->valid_until !== null
+            && ! $this->isPastPeriod()
+            && ! $this->until_stock_out
+            && $this->valid_until->lte(today()->addDays(self::ENDING_SOON_DAYS));
+    }
+
+    public function periodText(): ?string
+    {
+        $from  = $this->valid_from?->format('d/m/Y');
+        $until = $this->valid_until?->format('d/m/Y');
+
+        return match (true) {
+            $from && $until => "{$from} s/d {$until}",
+            (bool) $from    => "mulai {$from}",
+            (bool) $until   => "sampai {$until}",
+            default         => null,
+        };
+    }
 
     /**
      * How many of this gift a brand purchase amount earns.
@@ -67,13 +133,16 @@ class RewardRule extends Model
     public function formData(): array
     {
         return [
-            'type'         => $this->type->value,
-            'min_amount'   => (string) ($this->min_amount ?? ''),
-            'is_multiple'  => $this->is_multiple,
-            'max_qty'      => (string) ($this->max_qty ?? ''),
-            'product_note' => $this->product_note ?? '',
-            'min_qty'      => (string) ($this->min_qty ?? ''),
-            'notes'        => $this->notes ?? '',
+            'type'            => $this->type->value,
+            'min_amount'      => (string) ($this->min_amount ?? ''),
+            'is_multiple'     => $this->is_multiple,
+            'max_qty'         => (string) ($this->max_qty ?? ''),
+            'product_note'    => $this->product_note ?? '',
+            'min_qty'         => (string) ($this->min_qty ?? ''),
+            'notes'           => $this->notes ?? '',
+            'valid_from'      => $this->valid_from?->format('Y-m-d') ?? '',
+            'valid_until'     => $this->valid_until?->format('Y-m-d') ?? '',
+            'until_stock_out' => $this->until_stock_out,
         ];
     }
 }

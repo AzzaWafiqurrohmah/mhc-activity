@@ -5,7 +5,7 @@
 @section('content')
 @php
     $m       = old('_modal');
-    $reopen  = in_array($m, ['rule', 'settings'], true);
+    $reopen  = in_array($m, ['rule', 'settings', 'continue'], true);
     $pick    = fn (string $modal, string $key, $default = '') => $m === $modal ? old($key, $default) : $default;
 @endphp
 
@@ -16,25 +16,34 @@
         action: @js($reopen ? old('_action', '') : ''),
         editing: @js($m === 'rule' && old('_method') === 'PUT'),
         ruleForm: {
-            reward_id:    @js($pick('rule', 'reward_id')),
-            type:         @js($pick('rule', 'type', 'min_purchase')),
-            min_amount:   @js($pick('rule', 'min_amount')),
-            is_multiple:  @js((bool) $pick('rule', 'is_multiple', false)),
-            max_qty:      @js($pick('rule', 'max_qty')),
-            product_note: @js($pick('rule', 'product_note')),
-            min_qty:      @js($pick('rule', 'min_qty')),
-            notes:        @js($pick('rule', 'notes')),
+            reward_id:       @js($pick('rule', 'reward_id')),
+            type:            @js($pick('rule', 'type', 'min_purchase')),
+            min_amount:      @js($pick('rule', 'min_amount')),
+            is_multiple:     @js((bool) $pick('rule', 'is_multiple', false)),
+            max_qty:         @js($pick('rule', 'max_qty')),
+            product_note:    @js($pick('rule', 'product_note')),
+            min_qty:         @js($pick('rule', 'min_qty')),
+            notes:           @js($pick('rule', 'notes')),
+            valid_from:      @js($pick('rule', 'valid_from')),
+            valid_until:     @js($pick('rule', 'valid_until')),
+            until_stock_out: @js((bool) $pick('rule', 'until_stock_out', false)),
         },
         settingsForm: {
-            is_active:    @js($m === 'settings' ? (bool) old('is_active') : true),
             choice_group: @js($pick('settings', 'choice_group')),
+        },
+        continueForm: {
+            until_stock_out: @js((string) $pick('continue', 'until_stock_out', '0')),
+            summary: @js($pick('continue', '_summary')),
+            ended:   @js($pick('continue', '_ended')),
+            stock:   @js($pick('continue', '_stock')),
         },
         openCreateRule(rewardId = '') {
             this.label = '';
             this.action = @js(route('staff.cs.reward.rules.store'));
             this.editing = false;
             this.ruleForm = { reward_id: rewardId, type: 'min_purchase', min_amount: '', is_multiple: false,
-                              max_qty: '', product_note: '', min_qty: '', notes: '' };
+                              max_qty: '', product_note: '', min_qty: '', notes: '',
+                              valid_from: '', valid_until: '', until_stock_out: false };
             this.modal = 'rule';
             this.$nextTick(() => this.$refs.ruleFirst.focus());
         },
@@ -52,6 +61,12 @@
             this.settingsForm = { ...data };
             this.modal = 'settings';
         },
+        openContinue(action, label, data) {
+            this.label = label;
+            this.action = action;
+            this.continueForm = { ...data };
+            this.modal = 'continue';
+        },
     }"
     @keydown.escape.window="modal = null"
 >
@@ -68,6 +83,10 @@
     </div>
 
     @include('staff.cs.reward._tabs')
+
+    <p class="mb-4 rounded-md border border-[#E2C47F] bg-[#FBF3E0] px-4 py-3 text-sm text-[#6B4F2E]">
+        Hadiah toko tidak memiliki ketentuan. Namun, setiap pengeluarannya wajib disetujui MOD, SM, atau RM.
+    </p>
 
     <div x-data="liveTable({
             url: @js(route('staff.cs.reward.rules.index')),
@@ -110,17 +129,16 @@
 
                     <div class="divide-y divide-[#EFE2C2] border-b border-[#EFE2C2]">
                         @foreach ($items as $reward)
-                            <div class="px-5 py-4 {{ $reward->is_active ? '' : 'bg-slate-50' }}">
+                            @php
+                                [$expired, $current] = $reward->rules->partition(fn ($r) => $r->state($reward->stock) === 'expired');
+                            @endphp
+
+                            <div class="px-5 py-4">
                                 <div class="flex flex-wrap items-start justify-between gap-3">
                                     <div>
-                                        <p class="text-[15px] font-semibold {{ $reward->is_active ? 'text-[#3B2E1A]' : 'text-slate-500' }}">
-                                            {{ $reward->type }}
-                                        </p>
+                                        <p class="text-[15px] font-semibold text-[#3B2E1A]">{{ $reward->type }}</p>
                                         <div class="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
                                             <span>Stok {{ number_format($reward->stock, 0, ',', '.') }}</span>
-                                            @unless ($reward->is_active)
-                                                <span class="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">Nonaktif</span>
-                                            @endunless
                                             @if ($reward->choice_group)
                                                 <span class="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
                                                     Grup pilihan: {{ $reward->choice_group }}
@@ -134,38 +152,36 @@
                                                 @click="openCreateRule(@js($reward->id))">+ Ketentuan</button>
                                         <button type="button" class="btn btn-outline btn-sm"
                                                 @click="openSettings(@js(route('staff.cs.reward.rules.settings', $reward)), @js($reward->label()),
-                                                    @js(['is_active' => $reward->is_active, 'choice_group' => $reward->choice_group ?? '']))">Grup & Status</button>
+                                                    @js(['choice_group' => $reward->choice_group ?? '']))">Grup Pilihan</button>
                                     </div>
                                 </div>
 
                                 <ul class="mt-3 space-y-2">
-                                    @forelse ($reward->rules as $rule)
-                                        <li class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#EFE2C2] bg-[#FFFCF4] px-3 py-2">
-                                            <div class="text-[14px]">
-                                                @unless ($loop->first)
-                                                    <span class="mr-1 text-xs font-bold text-[#946A32]">ATAU</span>
-                                                @endunless
-                                                <span class="font-semibold text-[#3B2E1A]">{{ $rule->type->label() }}:</span>
-                                                <span class="text-slate-700">{{ $rule->summary() }}</span>
-                                                @if ($rule->notes)
-                                                    <p class="text-[13px] text-slate-500">{{ $rule->notes }}</p>
-                                                @endif
-                                            </div>
-                                            <div class="flex gap-2">
-                                                <button type="button" class="btn btn-outline btn-sm"
-                                                        @click="openEditRule(@js(route('staff.cs.reward.rules.update', $rule)), @js($reward->label()), @js($rule->formData()))">Edit</button>
-                                                <form method="POST" action="{{ route('staff.cs.reward.rules.destroy', $rule) }}"
-                                                      onsubmit="return confirm('Hapus ketentuan ini?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-outline btn-sm text-red-700">Hapus</button>
-                                                </form>
-                                            </div>
-                                        </li>
+                                    @forelse ($current as $rule)
+                                        @include('staff.cs.reward.rules._rule-item', [
+                                            'rule' => $rule, 'reward' => $reward, 'showOr' => ! $loop->first,
+                                        ])
                                     @empty
-                                        <li class="text-[13px] italic text-slate-500">Belum ada ketentuan.</li>
+                                        <li class="text-[13px] italic text-slate-500">
+                                            {{ $reward->rules->isEmpty() ? 'Belum ada ketentuan.' : 'Tidak ada ketentuan yang berlaku saat ini.' }}
+                                        </li>
                                     @endforelse
                                 </ul>
+
+                                @if ($expired->isNotEmpty())
+                                    <details class="mt-2">
+                                        <summary class="cursor-pointer text-[13px] font-semibold text-slate-500 hover:text-[#3B2E1A]">
+                                            Sudah berakhir ({{ $expired->count() }})
+                                        </summary>
+                                        <ul class="mt-2 space-y-2">
+                                            @foreach ($expired as $rule)
+                                                @include('staff.cs.reward.rules._rule-item', [
+                                                    'rule' => $rule, 'reward' => $reward, 'showOr' => false,
+                                                ])
+                                            @endforeach
+                                        </ul>
+                                    </details>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -285,6 +301,37 @@
                     Hadiah ini diberikan sesuai keputusan sales, tanpa syarat belanja. Tulis catatan kalau perlu.
                 </p>
 
+                {{-- Periode berlaku --}}
+                <div class="rounded-md border border-[#E2C47F] bg-[#FBF3E0] p-4">
+                    <p class="text-sm font-semibold text-[#6B4F2E]">Periode berlaku</p>
+                    <div class="mt-2 grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-xs font-semibold text-[#6B4F2E]">Mulai</label>
+                            <input type="date" name="valid_from" x-model="ruleForm.valid_from" class="field w-full">
+                            @if ($m === 'rule') <p class="mt-1 text-xs text-red-600">{{ $errors->first('valid_from') }}</p> @endif
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-xs font-semibold text-[#6B4F2E]">Berakhir</label>
+                            <input type="date" name="valid_until" x-model="ruleForm.valid_until" class="field w-full">
+                            @if ($m === 'rule') <p class="mt-1 text-xs text-red-600">{{ $errors->first('valid_until') }}</p> @endif
+                        </div>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">
+                        Kosongkan keduanya kalau ketentuan ini berlaku terus. Setelah tanggal berakhir, ketentuan otomatis berhenti dipakai di Cek Hadiah.
+                    </p>
+
+                    <label class="mt-3 flex items-start gap-3" x-show="ruleForm.valid_until !== ''" x-cloak>
+                        <input type="checkbox" name="until_stock_out" value="1" x-model="ruleForm.until_stock_out" class="mt-1">
+                        <span>
+                            <span class="block text-sm font-semibold text-[#6B4F2E]">Lanjut sampai stok habis</span>
+                            <span class="block text-xs text-slate-500">
+                                Kalau tanggal berakhir sudah lewat tapi hadiahnya masih ada, ketentuan tetap berlaku sampai stok habis.
+                                Nama yang mencentang tercatat.
+                            </span>
+                        </span>
+                    </label>
+                </div>
+
                 <div>
                     <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Catatan</label>
                     <input type="text" name="notes" x-model="ruleForm.notes" class="field w-full" autocomplete="off"
@@ -304,11 +351,65 @@
         </div>
     </div>
 
-    {{-- Modal: atur hadiah (aktif + grup pilihan) --}}
+    {{-- Modal: lanjutkan ketentuan yang periodenya sudah lewat --}}
+    <div x-show="modal === 'continue'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-slate-900/50" @click="modal = null"></div>
+        <div class="card relative w-full max-w-lg p-6 shadow-xl" x-transition>
+            <h2 class="text-xl font-bold text-[#3B2E1A]">Lanjutkan Ketentuan?</h2>
+            <p class="mt-1 text-sm font-semibold text-[#946A32]" x-text="label"></p>
+
+            <div class="mt-4 rounded-md border border-[#EFE2C2] bg-[#FFFCF4] p-3 text-sm text-slate-700">
+                <p class="font-semibold text-[#3B2E1A]" x-text="continueForm.summary"></p>
+                <p class="mt-1 text-xs text-slate-500">
+                    Periode berakhir <span x-text="continueForm.ended"></span>.
+                    Stok hadiah masih <b x-text="continueForm.stock"></b>.
+                </p>
+            </div>
+
+            <form method="POST" :action="action" class="mt-5 space-y-4">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="_modal" value="continue">
+                <input type="hidden" name="_label" :value="label">
+                <input type="hidden" name="_action" :value="action">
+                <input type="hidden" name="_summary" :value="continueForm.summary">
+                <input type="hidden" name="_ended" :value="continueForm.ended">
+                <input type="hidden" name="_stock" :value="continueForm.stock">
+
+                <div class="space-y-3">
+                    <label class="flex items-start gap-3">
+                        <input type="radio" name="until_stock_out" value="1" x-model="continueForm.until_stock_out" class="mt-1">
+                        <span>
+                            <span class="block text-sm font-semibold text-[#6B4F2E]">Lanjut sampai stok habis</span>
+                            <span class="block text-xs text-slate-500">
+                                Ketentuan tetap dipakai di Cek Hadiah selama stok masih ada. Nama yang memutuskan tercatat.
+                            </span>
+                        </span>
+                    </label>
+                    <label class="flex items-start gap-3">
+                        <input type="radio" name="until_stock_out" value="0" x-model="continueForm.until_stock_out" class="mt-1">
+                        <span>
+                            <span class="block text-sm font-semibold text-[#6B4F2E]">Berhenti</span>
+                            <span class="block text-xs text-slate-500">Ketentuan tidak dipakai lagi, tapi tetap tersimpan di "Sudah berakhir".</span>
+                        </span>
+                    </label>
+                </div>
+
+                @if ($m === 'continue') <p class="text-xs text-red-600">{{ $errors->first('until_stock_out') }}</p> @endif
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="modal = null" class="btn btn-outline">Batal</button>
+                    <button type="submit" class="btn btn-brand">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Modal: grup pilihan --}}
     <div x-show="modal === 'settings'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="absolute inset-0 bg-slate-900/50" @click="modal = null"></div>
         <div class="card relative w-full max-w-lg p-6 shadow-xl" x-transition>
-            <h2 class="text-xl font-bold text-[#3B2E1A]">Grup & Status</h2>
+            <h2 class="text-xl font-bold text-[#3B2E1A]">Grup Pilihan</h2>
             <p class="mt-1 text-sm font-semibold text-[#946A32]" x-text="label"></p>
 
             <form method="POST" :action="action" class="mt-5 space-y-4">
@@ -318,17 +419,6 @@
                 <input type="hidden" name="_label" :value="label">
                 <input type="hidden" name="_action" :value="action">
 
-                <label class="flex items-start gap-3">
-                    <input type="hidden" name="is_active" value="0">
-                    <input type="checkbox" name="is_active" value="1" x-model="settingsForm.is_active" class="mt-1">
-                    <span>
-                        <span class="block text-sm font-semibold text-[#6B4F2E]">Aktif</span>
-                        <span class="block text-xs text-slate-500">
-                            Hadiah nonaktif tidak muncul di Cek Hadiah. Ketentuannya tetap tersimpan.
-                        </span>
-                    </span>
-                </label>
-
                 <div>
                     <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Grup pilihan</label>
                     <input type="text" name="choice_group" x-model="settingsForm.choice_group" list="reward-group-list"
@@ -336,7 +426,7 @@
                     <p class="mt-1 text-xs text-slate-500">
                         Opsional. Isi nama yang sama untuk hadiah dari brand yang sama kalau customer hanya boleh pilih salah satu.
                     </p>
-                    @if ($m === 'settings') <p class="mt-1 text-xs text-red-600">{{ $errors->first('choice_group') ?: $errors->first('is_active') }}</p> @endif
+                    @if ($m === 'settings') <p class="mt-1 text-xs text-red-600">{{ $errors->first('choice_group') }}</p> @endif
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">

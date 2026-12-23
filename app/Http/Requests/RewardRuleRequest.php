@@ -22,14 +22,30 @@ class RewardRuleRequest extends FormRequest
             'reward_id'    => [$this->routeIs('staff.cs.reward.rules.store') ? 'required' : 'exclude', 'integer', 'exists:rewards,id'],
             'type'         => ['required', Rule::enum(RewardRuleType::class)],
 
-            'min_amount'   => ['exclude_unless:type,min_purchase', 'required', 'integer', 'min:1'],
+            'min_amount'   => ['exclude_unless:type,min_purchase', 'required', 'integer', 'min:1', 'max:9999999999'],
             'is_multiple'  => ['exclude_unless:type,min_purchase', 'boolean'],
             'max_qty'      => ['exclude_unless:type,min_purchase', 'nullable', 'integer', 'min:1'],
 
             'product_note' => ['exclude_unless:type,specific_product', 'required', 'string', 'max:255'],
             'min_qty'      => ['exclude_unless:type,specific_product', 'nullable', 'integer', 'min:1'],
 
+            // Periode berlaku berlaku untuk semua tipe. Kosong = tanpa batas.
+            'valid_from'      => ['nullable', 'date_format:Y-m-d'],
+            'valid_until'     => array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                $this->filled('valid_from') ? 'after_or_equal:valid_from' : null,
+            ]),
+            'until_stock_out' => ['boolean'],
+
             'notes'        => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'valid_until.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
         ];
     }
 
@@ -42,6 +58,8 @@ class RewardRuleRequest extends FormRequest
             'max_qty'      => 'maks per struk',
             'product_note' => 'produk',
             'min_qty'      => 'minimal jumlah beli',
+            'valid_from'   => 'tanggal mulai',
+            'valid_until'  => 'tanggal akhir',
             'notes'        => 'catatan',
         ];
     }
@@ -55,8 +73,14 @@ class RewardRuleRequest extends FormRequest
         $blank = [
             'min_amount' => null, 'is_multiple' => false, 'max_qty' => null,
             'product_note' => null, 'min_qty' => null,
+            'valid_from' => null, 'valid_until' => null, 'until_stock_out' => false,
         ];
 
-        return array_merge($blank, Arr::except($this->validated(), ['reward_id']));
+        $data = array_merge($blank, Arr::except($this->validated(), ['reward_id']));
+
+        // "Lanjut sampai stok habis" tidak ada artinya tanpa tanggal akhir.
+        $data['until_stock_out'] = filled($data['valid_until']) && (bool) $data['until_stock_out'];
+
+        return $data;
     }
 }

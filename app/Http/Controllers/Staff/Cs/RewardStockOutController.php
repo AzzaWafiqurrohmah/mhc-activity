@@ -3,15 +3,19 @@
 // app/Http/Controllers/Staff/Cs/RewardStockOutController.php
 namespace App\Http\Controllers\Staff\Cs;
 
+use App\Approver;
 use App\Exports\RewardStockOutsExport;
 use App\Http\Controllers\Concerns\CleansFilters;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Models\Reward;
 use App\Models\RewardStockOut;
+use App\RewardSource;
 use App\Services\RewardStockService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 class RewardStockOutController extends Controller
@@ -32,18 +36,20 @@ class RewardStockOutController extends Controller
             'perPageOptions' => $this->perPageOptions(),
             'sort'           => $f['sort'],
             'today'          => today()->toDateString(),
-            'filters' => ['brand' => $f['brand'], 'type' => $f['type'], 'cs' => $f['cs'], 'from' => $f['from'], 'to' => $f['to']],
+            'filters' => [
+                'brand' => $f['brand'], 'type' => $f['type'], 'cs' => $f['cs'], 'from' => $f['from'], 'to' => $f['to'],
+                'source' => $f['source'], 'acc' => $f['acc'],
+            ],
             'rewards' => Reward::orderBy('brand')->orderBy('type')->get(),
             'brands'  => Reward::distinct()->orderBy('brand')->pluck('brand'),
             'types'   => Reward::distinct()->orderBy('type')->pluck('type'),
-            'rewards'        => Reward::orderBy('brand')->orderBy('type')->get(),
-            'csNames'        => RewardStockOut::distinct()->orderBy('created_by_name')->pluck('created_by_name'),
+            'csNames' => RewardStockOut::distinct()->orderBy('created_by_name')->pluck('created_by_name'),
         ]);
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
+        $validator = Validator::make($request->all(), [
             'given_on'       => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'receipt_no'     => ['required', 'string', 'max:50'],   // intentionally not unique
             'member_no'      => ['nullable', 'string', 'max:50'],
@@ -52,12 +58,32 @@ class RewardStockOutController extends Controller
             'purchase_total' => ['required', 'integer', 'min:0', 'max:9999999999'],
             'reward_id'      => ['required', 'exists:rewards,id'],
             'quantity'       => ['required', 'integer', 'min:1', 'max:1000000'],
+            'approved_by'    => ['nullable', Rule::enum(Approver::class)],   // kosong = sesuai ketentuan
             'notes'          => ['nullable', 'string', 'max:255'],
         ], [], [
             'given_on' => 'Tanggal', 'receipt_no' => 'No struk', 'member_no' => 'No member',
             'member_name' => 'Nama', 'phone' => 'No HP', 'purchase_total' => 'Total belanja',
-            'reward_id' => 'Hadiah', 'quantity' => 'Jumlah', 'notes' => 'Keterangan',
+            'reward_id' => 'Hadiah', 'quantity' => 'Jumlah', 'approved_by' => 'Disetujui oleh', 'notes' => 'Keterangan',
         ]);
+
+        // Aturan acc: hadiah toko wajib di-acc, dan setiap acc wajib disertai nama + alasan di keterangan.
+        $validator->after(function ($v) use ($request) {
+            if ($v->errors()->has('reward_id') || $v->errors()->has('approved_by')) {
+                return;
+            }
+
+            $reward = Reward::find($request->input('reward_id'));
+
+            if ($reward?->isStoreGift() && blank($request->input('approved_by'))) {
+                $v->errors()->add('approved_by', 'Hadiah toko wajib disetujui MOD, SM, atau RM.');
+            }
+
+            if (filled($request->input('approved_by')) && blank($request->input('notes'))) {
+                $v->errors()->add('notes', 'Isi nama yang meng-acc dan alasan singkat di keterangan.');
+            }
+        });
+
+        $data = $validator->validate();
 
         $this->stock->release($data, $request->user());
 
@@ -88,6 +114,8 @@ class RewardStockOutController extends Controller
 
     private function filters(Request $request): array
     {
+        $acc = (string) $request->query('acc');
+
         return [
             'search' => trim((string) $request->query('q')),
             'brand'  => trim((string) $request->query('brand')),
@@ -95,6 +123,8 @@ class RewardStockOutController extends Controller
             'cs'     => trim((string) $request->query('cs')),
             'from'   => $this->cleanDate($request->query('from')),
             'to'     => $this->cleanDate($request->query('to')),
+            'source' => RewardSource::tryFrom((string) $request->query('source'))?->value ?? '',
+            'acc'    => in_array($acc, ['none', 'any'], true) || Approver::tryFrom($acc) ? $acc : '',
             'sort'   => $request->query('sort') === 'oldest' ? 'oldest' : 'newest',
         ];
     }
@@ -108,6 +138,8 @@ class RewardStockOutController extends Controller
             ->when($f['brand'] !== '' || $f['type'] !== '', fn ($q) => $q->whereHas(
                 'reward', fn ($r) => $r->matching($f['brand'], $f['type'])
             ))
+            ->when($f['source'] !== '', fn ($q) => $q->whereHas('reward', fn ($r) => $r->where('source', $f['source'])))
+            ->when($f['acc'] !== '', fn ($q) => $q->approval($f['acc']))
             ->when($f['cs'] !== '', fn ($q) => $q->where('created_by_name', $f['cs']))
             ->when($f['from'] !== '', fn ($q) => $q->whereDate('given_on', '>=', $f['from']))
             ->when($f['to'] !== '', fn ($q) => $q->whereDate('given_on', '<=', $f['to']))
@@ -142,4 +174,3 @@ class RewardStockOutController extends Controller
         }
     }
 }
-

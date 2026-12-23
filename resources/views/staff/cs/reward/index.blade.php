@@ -6,6 +6,7 @@
 @php
     $m    = old('_modal');
     $pick = fn (string $modal, string $key, $default = '') => $m === $modal ? old($key, $default) : $default;
+    $storeBrand = \App\Models\Reward::STORE_BRAND;
 @endphp
 
 <div
@@ -13,14 +14,21 @@
         modal: @js($m),
         editAction: @js($m === 'edit' ? old('_action', '') : ''),
         label: @js($m === 'restock' ? old('_label', '') : ''),
-        createForm:  { brand: @js($pick('create', 'brand')), type: @js($pick('create', 'type')),
+        openBrands: [],
+        isOpen(brand, searching) { return searching || this.openBrands.includes(brand); },
+        toggleBrand(brand) {
+            this.openBrands = this.openBrands.includes(brand)
+                ? this.openBrands.filter(b => b !== brand)
+                : [...this.openBrands, brand];
+        },
+        createForm:  { source: @js($pick('create', 'source', 'brand')), brand: @js($pick('create', 'brand')), type: @js($pick('create', 'type')),
                     opening_stock: @js($pick('create', 'opening_stock')), min_stock: @js($pick('create', 'min_stock', '5')) },
-        editForm:    { brand: @js($pick('edit', 'brand')), type: @js($pick('edit', 'type')),
+        editForm:    { source: @js($pick('edit', '_source', 'brand')), brand: @js($pick('edit', 'brand')), type: @js($pick('edit', 'type')),
                     min_stock: @js($pick('edit', 'min_stock')) },
         restockForm: { reward_id: @js($pick('restock', 'reward_id')), received_on: @js($pick('restock', 'received_on', $today)),
                        quantity: @js($pick('restock', 'quantity')), notes: @js($pick('restock', 'notes')) },
         openCreate() {
-            this.createForm = { brand: '', type: '', opening_stock: '', min_stock: '5' };
+            this.createForm = { source: 'brand', brand: '', type: '', opening_stock: '', min_stock: '5' };
             this.modal = 'create';
             this.$nextTick(() => this.$refs.createFirst.focus());
         },
@@ -71,7 +79,7 @@
             url: @js(route('staff.cs.reward.index')),
             search: @js($search),
             perPage: @js($perPage),
-            filters: {},
+            filters: { source: @js(request('source', '')) },
             regions: ['reward-list'],
          })">
 
@@ -97,57 +105,101 @@
                 <span x-text="exporting ? 'Menyiapkan...' : 'Ekspor Excel'">Ekspor Excel</span>
             </a>
         </div>
-    </div>
 
-        <div class="card overflow-hidden">
-<div id="reward-list" :class="loading ? 'opacity-60' : ''" class="transition-opacity">
-
-    <div class="hidden gap-4 border-b border-[#E2C47F] bg-[#F7ECD0] px-5 py-3 text-[13px] font-semibold
-                text-[#6B4F2E] lg:grid lg:grid-cols-[1.4fr_1.4fr_0.8fr_0.8fr_1fr_14rem]">
-        <span>Brand</span><span>Jenis</span><span>Stok</span><span>Minimum</span><span>Status</span><span></span>
-    </div>
-
-    <div class="divide-y divide-[#EFE2C2]">
-        @forelse ($rewards as $reward)
-            <div class="grid items-center gap-x-4 gap-y-2 px-5 py-4 transition hover:bg-[#FFF8E6]
-                        lg:grid-cols-[1.4fr_1.4fr_0.8fr_0.8fr_1fr_14rem]">
-                <p class="text-[15px] font-semibold text-[#3B2E1A]">{{ $reward->brand }}</p>
-                <p class="text-[15px] text-slate-800">{{ $reward->type }}</p>
-                <p class="text-2xl font-extrabold text-[#3B2E1A]">{{ number_format($reward->stock, 0, ',', '.') }}</p>
-                <p class="text-[15px] text-slate-500">{{ number_format($reward->min_stock, 0, ',', '.') }}</p>
-                <div><span class="badge {{ $reward->status()->badge() }}">{{ $reward->status()->label() }}</span></div>
-                <div class="flex gap-2 lg:justify-end">
-                    <button type="button" class="btn btn-gold btn-sm"
-                            @click="openRestock(@js($reward->id), @js($reward->label()))">Tambah Stok</button>
-                    <button type="button" class="btn btn-outline btn-sm"
-                            @click="openEdit(@js(route('staff.cs.reward.update', $reward)), @js(['brand' => $reward->brand, 'type' => $reward->type, 'min_stock' => $reward->min_stock]))">Edit</button>
-                </div>
-            </div>
-        @empty
-            <div class="px-5 py-14 text-center text-base text-slate-500">
-                Belum ada hadiah yang cocok. Klik "+ Hadiah Baru" untuk menambahkan.
-            </div>
-        @endforelse
-    </div>
-
-    <div class="flex flex-col gap-3 border-t border-[#EFE2C2] bg-[#FBF3E0] px-5 py-3 text-sm text-[#6B4F2E]
-                sm:flex-row sm:items-center sm:justify-between">
-        <p data-total="{{ $rewards->total() }}" class="font-medium">Menampilkan {{ $rewards->count() }} dari {{ $rewards->total() }} data</p>
-        <div class="flex flex-wrap items-center gap-4">
-            <label class="flex items-center gap-2 font-medium">
-                Tampilkan
-                <select x-model="perPage" @change="load()" class="field py-1.5">
-                    @foreach ($perPageOptions as $n)
-                        <option value="{{ $n }}" @selected($perPage === $n)>{{ $n }}</option>
-                    @endforeach
-                </select>
-            </label>
-            {{ $rewards->links('pagination.compact') }}
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            <span class="mr-1 text-sm font-semibold text-[#6B4F2E]">Tampilkan:</span>
+            @foreach (['' => 'Semua', 'brand' => 'Hadiah Brand', 'store' => 'Hadiah Toko'] as $value => $text)
+                <button type="button" class="btn btn-sm"
+                        :class="filters.source === @js($value) ? 'btn-brand' : 'btn-outline'"
+                        @click="filters.source = @js($value); load()">{{ $text }}</button>
+            @endforeach
         </div>
     </div>
 
-    <div id="reward-list" @click="onPageClick($event)" :class="loading ? 'opacity-60' : ''" class="transition-opacity">
-</div>
+        <div class="card overflow-hidden">
+            <div id="reward-list" @click="onPageClick($event)" :class="loading ? 'opacity-60' : ''" class="transition-opacity">
+
+                @php $cols = 'lg:grid-cols-[1.5fr_1.4fr_0.7fr_0.8fr_1fr_14rem]'; @endphp
+
+                <div class="hidden gap-4 border-b border-[#E2C47F] bg-[#F7ECD0] px-5 py-3 text-sm font-semibold
+                            text-[#6B4F2E] lg:grid {{ $cols }}">
+                    <span>Brand</span><span>Jenis</span><span>Stok</span><span>Minimum</span><span>Status</span><span></span>
+                </div>
+
+                @forelse ($rewards->getCollection()->groupBy('brand') as $brandName => $items)
+                    @php
+                        $first        = $items->first();
+                        $rest         = $items->slice(1);
+                        $restAlert    = $rest->contains(fn ($r) => $r->stock <= $r->min_stock);
+                        $isOpenExpr   = 'isOpen(' . \Illuminate\Support\Js::from($brandName) . ', search.trim() !== \'\')';
+                    @endphp
+
+                    <div class="border-b-2 border-[#E2C47F] last:border-b-0 {{ $first->isStoreGift() ? 'bg-[#FFFBEF]' : '' }}">
+
+                        {{-- Baris pertama: selalu tampil, lengkap dengan brand --}}
+                        <div class="grid items-center gap-x-4 gap-y-2 px-5 py-3.5 transition hover:bg-[#FFF8E6] {{ $cols }}">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="text-base font-semibold text-[#3B2E1A]">{{ $first->brand }}</p>
+                                @if ($first->isStoreGift())
+                                    <span class="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Perlu acc</span>
+                                @endif
+
+                                @if ($rest->isNotEmpty())
+                                    <button type="button"
+                                            @click="toggleBrand(@js($brandName))"
+                                            :aria-expanded="{{ $isOpenExpr }}"
+                                            title="Tampilkan atau sembunyikan {{ $rest->count() }} jenis lainnya"
+                                            class="inline-flex items-center gap-1 rounded-full border border-[#E2C47F] bg-[#FBF3E0] px-2 py-0.5
+                                                   text-xs font-semibold text-[#946A32] transition hover:bg-[#F7ECD0]">
+                                        <span>+{{ $rest->count() }}</span>
+                                        @if ($restAlert)
+                                            <span x-show="!{{ $isOpenExpr }}" class="h-1.5 w-1.5 rounded-full bg-red-500" title="Ada yang menipis atau habis"></span>
+                                        @endif
+                                        <svg class="h-3.5 w-3.5 transition-transform" :class="{{ $isOpenExpr }} ? 'rotate-180' : ''"
+                                             viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"
+                                             stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M5 8l5 5 5-5"/>
+                                        </svg>
+                                    </button>
+                                @endif
+                            </div>
+                            @include('staff.cs.reward._row-cells', ['reward' => $first])
+                        </div>
+
+                        {{-- Jenis lainnya: muncul di bawah kalau brand dibuka --}}
+                        @if ($rest->isNotEmpty())
+                            <div x-show="{{ $isOpenExpr }}" x-cloak class="divide-y divide-[#F3E9CF] border-t border-[#F3E9CF]">
+                                @foreach ($rest as $reward)
+                                    <div class="grid items-center gap-x-4 gap-y-2 px-5 py-3.5 transition hover:bg-[#FFF8E6] {{ $cols }}">
+                                        <p class="text-base font-semibold text-[#3B2E1A] lg:invisible">{{ $reward->brand }}</p>
+                                        @include('staff.cs.reward._row-cells', ['reward' => $reward])
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                @empty
+                    <div class="px-5 py-14 text-center text-base text-slate-500">
+                        Belum ada hadiah yang cocok. Klik "+ Hadiah Baru" untuk menambahkan.
+                    </div>
+                @endforelse
+
+                <div class="flex flex-col gap-3 border-t border-[#EFE2C2] bg-[#FBF3E0] px-5 py-3 text-sm text-[#6B4F2E]
+                            sm:flex-row sm:items-center sm:justify-between">
+                    <p data-total="{{ $rewards->total() }}" class="font-medium">Menampilkan {{ $rewards->count() }} dari {{ $rewards->total() }} data</p>
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="flex items-center gap-2 font-medium">
+                            Tampilkan
+                            <select x-model="perPage" @change="load()" class="field py-1.5">
+                                @foreach ($perPageOptions as $n)
+                                    <option value="{{ $n }}" @selected($perPage === $n)>{{ $n }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        {{ $rewards->links('pagination.compact') }}
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -165,10 +217,32 @@
                 @csrf
                 <input type="hidden" name="_modal" value="create">
 
+                <div>
+                    <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Hadiah dari</label>
+                    <div class="flex flex-wrap gap-5">
+                        <label class="flex items-center gap-2 text-[15px] text-slate-800">
+                            <input type="radio" name="source" value="brand" x-model="createForm.source" x-ref="createFirst"
+                                   @change="createForm.brand = ''">
+                            Brand
+                        </label>
+                        <label class="flex items-center gap-2 text-[15px] text-slate-800">
+                            <input type="radio" name="source" value="store" x-model="createForm.source"
+                                   @change="createForm.brand = @js($storeBrand)">
+                            Toko (hadiah Pak Grek)
+                        </label>
+                    </div>
+                    <p x-show="createForm.source === 'store'" x-cloak class="mt-1 text-xs text-slate-500">
+                        Hadiah toko tidak punya ketentuan. Setiap pengeluarannya wajib disetujui MOD, SM, atau RM.
+                    </p>
+                    @if ($m === 'create') <p class="mt-1 text-xs text-red-600">{{ $errors->first('source') }}</p> @endif
+                </div>
+
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Brand</label>
-                        <input type="text" name="brand" x-model="createForm.brand" x-ref="createFirst"
+                        <input type="text" name="brand" x-model="createForm.brand"
+                               :readonly="createForm.source === 'store'"
+                               :class="createForm.source === 'store' ? 'bg-slate-100 text-slate-500' : ''"
                                list="reward-brand-list" class="field w-full" autocomplete="off">
                         @if ($m === 'create') <p class="mt-1 text-xs text-red-600">{{ $errors->first('brand') }}</p> @endif
                     </div>
@@ -214,11 +288,14 @@
                 <input type="hidden" name="_method" value="PUT">
                 <input type="hidden" name="_modal" value="edit">
                 <input type="hidden" name="_action" :value="editAction">
+                <input type="hidden" name="_source" :value="editForm.source">
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label class="mb-1.5 block text-sm font-semibold text-[#6B4F2E]">Brand</label>
                         <input type="text" name="brand" x-model="editForm.brand" x-ref="editFirst"
+                               :readonly="editForm.source === 'store'"
+                               :class="editForm.source === 'store' ? 'bg-slate-100 text-slate-500' : ''"
                                list="reward-brand-list" class="field w-full" autocomplete="off">
                         @if ($m === 'edit') <p class="mt-1 text-xs text-red-600">{{ $errors->first('brand') }}</p> @endif
                     </div>

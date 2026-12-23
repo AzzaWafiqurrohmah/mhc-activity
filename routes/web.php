@@ -94,6 +94,7 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff/cs')->name('staff.cs.')
         Route::post('rules', [RewardRuleController::class, 'store'])->name('rules.store');
 
         Route::put('rules/{rule}', [RewardRuleController::class, 'update'])->name('rules.update');
+        Route::put('rules/{rule}/continuation', [RewardRuleController::class, 'continuation'])->name('rules.continuation');
 
         Route::delete('rules/{rule}', [RewardRuleController::class, 'destroy'])->name('rules.destroy');
         Route::put('{reward}/rule-settings', [RewardRuleController::class, 'settings'])->name('rules.settings');
