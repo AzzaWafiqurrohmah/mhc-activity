@@ -12,6 +12,14 @@
         division_id: @js(old('division_id', '')),
         name: @js(old('name', '')),
         type: @js(old('type', 'routine')),
+        module_key: @js(old('module_key', '')),
+        modules: @js(config('modules', [])),
+        divisionCodes: @js($activeDivisions->pluck('code', 'id')),
+        editCode: @js(old('_division_code', '')),
+        get menuOptions() {
+            const code = this.mode === 'edit' ? this.editCode : this.divisionCodes[this.division_id];
+            return Object.entries(this.modules).filter(([key, m]) => m.divisions.includes(code));
+        },
         create() {
             this.mode = 'create';
             this.action = @js(route('admin.tasks.store'));
@@ -19,6 +27,7 @@
             this.division_id = '';
             this.name = '';
             this.type = 'routine';
+            this.module_key = '';
             this.open = true;
             this.$nextTick(() => this.$refs.name.focus());
         },
@@ -26,8 +35,10 @@
             this.mode = 'edit';
             this.action = url;
             this.divisionLabel = task.division;
+            this.editCode = task.code;
             this.name = task.name;
             this.type = task.type;
+            this.module_key = task.module_key ?? '';
             this.open = true;
             this.$nextTick(() => this.$refs.name.focus());
         },
@@ -99,7 +110,14 @@
                     @forelse ($tasks as $task)
                         <tr class="{{ $task->is_active ? '' : 'bg-slate-50 text-slate-400' }}">
                             <td class="px-5 py-3">{{ $task->sort_order }}</td>
-                            <td class="px-5 py-3 font-medium">{{ $task->name }}</td>
+                            <td class="px-5 py-3 font-medium">
+                                {{ $task->name }}
+                                @if ($task->module_key)
+                                    <span class="block text-xs font-normal text-slate-400">
+                                        → {{ config('modules', [])[$task->module_key]['label'] ?? $task->module_key }}
+                                    </span>
+                                @endif
+                            </td>
                             <td class="px-5 py-3">{{ $task->division->name }}</td>
                             <td class="px-5 py-3">
                                 <span class="badge {{ $task->type === \App\TaskType::Routine ? 'badge-blue' : 'badge-amber' }}">
@@ -118,6 +136,8 @@
                                                 'name'     => $task->name,
                                                 'type'     => $task->type->value,
                                                 'division' => $task->division->name,
+                                                'code' => $task->division->code,
+                                                'module_key' => $task->module_key,
                                             ]))">
                                         Edit
                                     </button>
@@ -189,6 +209,7 @@
                 <input type="hidden" name="_mode" :value="mode">
                 <input type="hidden" name="_action" :value="action">
                 <input type="hidden" name="_division_label" :value="divisionLabel">
+                <input type="hidden" name="_division_code" :value="editCode">
 
                 <div class="space-y-4 px-6 py-5">
 
@@ -196,7 +217,7 @@
                     <div>
                         <label class="mb-1.5 block text-sm font-medium">Divisi</label>
 
-                        <select name="division_id" x-model="division_id" x-show="mode === 'create'"
+                        <select name="division_id" x-model="division_id" @change="module_key = ''" x-show="mode === 'create'"
                                 :disabled="mode !== 'create'" class="field w-full">
                             <option value="">Pilih divisi</option>
                             @foreach ($activeDivisions as $division)
@@ -246,6 +267,19 @@
                             Mengubah tipe juga mengubah grafik periode-periode sebelumnya.
                         </p>
                         @error('type')
+                            <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="task-module" class="mb-1.5 block text-sm font-medium">Terhubung ke menu</label>
+                        <select id="task-module" name="module_key" x-model="module_key" class="field w-full">
+                            <option value="">Tidak ada</option>
+                            <template x-for="[key, m] in menuOptions" :key="key">
+                                <option :value="key" :selected="key === module_key" x-text="m.label"></option>
+                            </template>
+                        </select>
+                        @error('module_key')
                             <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
                         @enderror
                     </div>

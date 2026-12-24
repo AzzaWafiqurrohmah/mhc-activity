@@ -40,7 +40,7 @@ class TaskController extends Controller
             'perPageOptions'   => self::PER_PAGE_OPTIONS,
             'divisionFilter'   => $divisionFilter,
             'allDivisions'     => Division::orderBy('name')->get(['id', 'name', 'is_active']),
-            'activeDivisions'  => Division::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'activeDivisions'  => Division::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']),
         ]);
     }
 
@@ -51,6 +51,7 @@ class TaskController extends Controller
             'name'        => ['required', 'string', 'max:100',
                               Rule::unique('tasks', 'name')->where('division_id', $request->input('division_id'))],
             'type'        => ['required', Rule::enum(TaskType::class)],
+            'module_key'  => $this->moduleRules(Division::find($request->input('division_id'))?->code),
             'sort_order'  => ['nullable', 'integer', 'min:1', 'max:999'],
         ], [], $this->labels());
 
@@ -71,6 +72,7 @@ class TaskController extends Controller
                                  ->where('division_id', $task->division_id)
                                  ->ignore($task->id)],
             'type'       => ['required', Rule::enum(TaskType::class)],
+            'module_key' => $this->moduleRules($task->division->code),
             'sort_order' => ['nullable', 'integer', 'min:1', 'max:999'],
         ], [], $this->labels());
 
@@ -96,12 +98,24 @@ class TaskController extends Controller
             : "Tugas {$task->name} dinonaktifkan.");
     }
 
+    /** Menu yang boleh dipilih hanya yang dipakai divisi tugas itu. */
+    private function moduleRules(?string $divisionCode): array
+    {
+        $allowed = collect(config('modules', []))
+            ->filter(fn (array $module) => in_array($divisionCode, $module['divisions'], true))
+            ->keys()
+            ->all();
+
+        return ['nullable', Rule::in($allowed)];
+    }
+
     private function labels(): array
     {
         return [
             'division_id' => 'Divisi',
             'name'        => 'Nama tugas',
             'type'        => 'Tipe',
+            'module_key'  => 'Terhubung ke menu',
             'sort_order'  => 'Urutan',
         ];
     }

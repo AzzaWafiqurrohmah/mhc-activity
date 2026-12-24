@@ -81,3 +81,9 @@ a.pg:hover { background: #f1f5f9; }
 
 @keyframes toast-bar { from { width: 100%; } to { width: 0; } }
 .toast-bar { animation: toast-bar 6s linear forwards; }
+
+.card {
+    border-color: transparent;
+    border-radius: 0.3rem;
+    /* box-shadow: 0 4px 24px rgba(90, 60, 20, 0.07); */
+}

@@ -1,7 +1,7 @@
 {{-- Variabel $user, $initials, $menus, $modules diambil dari layout. State "sidebar" juga dari layout. --}}
 @php
     $linkBase   = 'flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors';
-    $linkActive = 'bg-[var(--brand)] text-white shadow-md';
+    $linkActive = 'bg-[var(--brand-soft)] text-[var(--brand-dark)]';
     $linkIdle   = 'text-slate-600 hover:bg-slate-100';
     $groupTitle = 'px-4 pb-2 text-sm font-bold text-slate-800';
 
@@ -21,6 +21,9 @@
 
     // ikon menu Report, dicocokkan dari kata di label
     $moduleIcons = [
+        'dokumen'  => 'M2 6h11v10H2zM13 10h4l4 3v3h-8M5 18a2 2 0 104 0M15 18a2 2 0 104 0',
+        'return'   => 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
+        'analisa'  => 'M4 4v16h16M8 15l4-5 3 3 5-7',
         'hadiah'   => 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C10 2 5 4 8 7M12 7c2-5 7-3 4 0',
         'komplain' => 'M4 4h16v13H9l-5 4zM12 7v4M12 14h.01',
         'member'   => 'M3 5h18v14H3zM7 11a2 2 0 104 0 2 2 0 00-4 0zM6 16c1-2 5-2 6 0M14 10h4M14 14h4',
@@ -42,7 +45,7 @@
 <div x-show="sidebar" x-cloak x-transition.opacity @click="sidebar = false"
      class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"></div>
 
-<aside class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-white shadow-xl transition-transform lg:translate-x-0"
+<aside class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-white shadow-[0_0_24px_rgba(90,60,20,0.07)] transition-transform lg:translate-x-0"
        :class="{ 'translate-x-0': sidebar, '-translate-x-full': !sidebar }">
 
     {{-- Atas: logo --}}

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Input Harian')
+@section('title', 'Aktivitas Harian')
 
 @section('content')
 @php
@@ -13,12 +13,13 @@
 
     $startEditing = $log === null || old('_editing');
 
-    $missedDays  = max(0, $totalDays - $filledDays);
-    $shiftColors = ['morning' => 'bg-amber-100 text-amber-800', 'afternoon' => 'bg-sky-100 text-sky-800'];
-    $shiftActive = ['morning' => 'border-amber-400 bg-amber-100 text-amber-800', 'afternoon' => 'border-sky-400 bg-sky-100 text-sky-800'];
+    $seg    = 'cursor-pointer rounded-md border px-4 py-1.5 text-sm transition';
+    $segOn  = 'border-transparent bg-[var(--brand)] font-medium text-white shadow-sm';
+    $segOff = 'border-transparent text-stone-500 hover:text-stone-700';
+    $baris  = 'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition';
 @endphp
 
-<div class="mx-auto max-w-3xl"
+<div
      x-data="{
         status: @js($oldStatus),
         shift: @js($oldShift),
@@ -55,209 +56,152 @@
          x-transition:enter-start="opacity-0 -translate-y-2"
          x-transition:leave="transition ease-in duration-300"
          x-transition:leave-end="opacity-0"
-         class="fixed right-6 top-20 z-50 flex items-center gap-2 rounded-md border border-emerald-200
+         class="fixed right-6 top-4 z-50 flex items-center gap-2 rounded-md border border-emerald-200
                 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 shadow-lg">
         <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"
              stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4 4 8-8"/></svg>
         Berhasil disimpan
     </div>
 
-    {{-- Judul + terisi bulan ini --}}
-    <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-semibold">Input Harian</h1>
-            <p class="text-sm text-slate-500">{{ $today->copy()->locale('id')->translatedFormat('l, d F Y') }}</p>
-        </div>
-
-        <p class="text-sm text-slate-500">
-            Bulan ini:
-            <span class="font-semibold text-slate-800">{{ $filledDays }} hari terisi</span>
-            &middot;
-            <span class="font-semibold {{ $missedDays > 0 ? 'text-red-600' : 'text-slate-800' }}">{{ $missedDays }} terlewat</span>
-        </p>
+    <div class="mb-5">
+        <h1 class="text-2xl font-semibold text-stone-800">Aktivitas Harian</h1>
+        <p class="text-sm text-stone-400">{{ $today->copy()->locale('id')->translatedFormat('l, d F Y') }}</p>
     </div>
 
     {{-- ============ FORM (belum isi, atau sedang edit dalam 15 menit) ============ --}}
     @if ($log === null || $canEdit)
-        <div class="card" x-show="editing" x-cloak>
-            <div class="flex items-center justify-between px-6 py-4">
-                <h2 class="text-lg font-semibold">{{ $log ? 'Edit Input Hari Ini' : 'Input Hari Ini' }}</h2>
+        <form x-show="editing" x-cloak method="POST"
+              action="{{ $log ? route('staff.logs.update') : route('staff.logs.store') }}"
+              class="space-y-4">
+            @csrf
+            @if ($log)
+                @method('PUT')
+                <input type="hidden" name="_editing" value="1">
+            @endif
 
-                @if ($log)
-                    <span class="text-sm text-slate-500">
-                        Sisa waktu edit
-                        <span class="font-mono font-medium text-slate-700" x-text="countdown"></span>
-                    </span>
-                @endif
+            {{-- Status + shift --}}
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white shadow-[0_2px_12px_rgba(120,90,50,0.06)] px-5 py-4">
+                <div class="inline-flex rounded-lg bg-stone-100 p-1">
+                    @foreach (['present' => 'Masuk', 'off' => 'Off'] as $value => $label)
+                        <label class="{{ $seg }}" :class="status === '{{ $value }}' ? '{{ $segOn }}' : '{{ $segOff }}'">
+                            <input type="radio" name="status" value="{{ $value }}" x-model="status" class="sr-only">
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+
+                <div x-show="status === 'present'" x-cloak class="inline-flex rounded-lg bg-stone-100 p-1">
+                    @foreach ($shiftLabels as $value => $label)
+                        <label class="{{ $seg }}" :class="shift === '{{ $value }}' ? '{{ $segOn }}' : '{{ $segOff }}'">
+                            <input type="radio" name="shift" value="{{ $value }}" x-model="shift"
+                                   :disabled="status !== 'present'" class="sr-only">
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
             </div>
 
-            <div class="mx-5 border-t border-slate-200"></div>
+            @if ($errors->hasAny(['status', 'shift', 'task_ids', 'task_ids.*', 'other_note']))
+                <div class="bg-red-50 px-5 py-3 text-sm text-red-600">
+                    @foreach (['status', 'shift', 'task_ids', 'task_ids.*', 'other_note'] as $field)
+                        @error($field)
+                            <p>{{ $message }}</p>
+                        @enderror
+                    @endforeach
+                </div>
+            @endif
 
-            <form method="POST" action="{{ $log ? route('staff.logs.update') : route('staff.logs.store') }}">
-                @csrf
-                @if ($log)
-                    @method('PUT')
-                    <input type="hidden" name="_editing" value="1">
-                @endif
+            <p x-show="status === 'off'" x-cloak class="rounded-xl bg-white shadow-[0_2px_12px_rgba(120,90,50,0.06)] px-5 py-8 text-center text-sm text-stone-500">
+                Hari ini kamu Off. Langsung simpan aja.
+            </p>
 
-                <div class="space-y-4 px-6 py-5">
-
-                    {{-- Status + Shift sebaris --}}
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1.5 block text-sm font-medium">Status hari ini</label>
-                            <div class="grid grid-cols-2 gap-2">
-                                <label class="cursor-pointer rounded-md border px-3 py-2 text-center text-sm font-medium"
-                                       :class="status === 'present' ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-slate-300'">
-                                    <input type="radio" name="status" value="present" x-model="status" class="sr-only">
-                                    Masuk
-                                </label>
-
-                                <label class="cursor-pointer rounded-md border px-3 py-2 text-center text-sm font-medium"
-                                       :class="status === 'off' ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-slate-300'">
-                                    <input type="radio" name="status" value="off" x-model="status" class="sr-only">
-                                    Off
-                                </label>
-                            </div>
-                            @error('status')
-                                <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div x-show="status === 'present'" x-cloak>
-                            <label class="mb-1.5 block text-sm font-medium">Shift</label>
-                            <div class="grid grid-cols-2 gap-2">
-                                @foreach ($shiftLabels as $value => $label)
-                                    <label class="cursor-pointer rounded-md border px-3 py-2 text-center text-sm font-medium"
-                                           :class="shift === '{{ $value }}' ? '{{ $shiftActive[$value] }}' : 'border-slate-300'">
-                                        <input type="radio" name="shift" value="{{ $value }}" x-model="shift"
-                                               :disabled="status !== 'present'" class="sr-only">
-                                        {{ $label }}
-                                    </label>
-                                @endforeach
-                            </div>
-                            @error('shift')
-                                <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
-
-                    {{-- Off: tidak ada input lain --}}
-                    <div x-show="status === 'off'" x-cloak
-                         class="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center text-sm text-slate-500">
-                        Hari ini kamu Off. Tidak ada yang perlu diisi, langsung simpan saja.
-                    </div>
-
-                    {{-- Masuk: tugas + keterangan tambahan --}}
-                    <div x-show="status === 'present'" x-cloak class="space-y-4">
-
-                        <div>
-                            <div class="mb-1.5 flex items-center justify-between">
-                                <label class="block text-sm font-medium">Tugas yang dikerjakan</label>
-                                <span class="text-xs text-slate-500">Dipilih: <span x-text="taskIds.length"></span></span>
-                            </div>
-
-                            @if ($tasks->isEmpty())
-                                <p class="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-500">
-                                    Divisi kamu belum punya tugas aktif. Hubungi admin, atau isi kendala / catatan di bawah.
-                                </p>
-                            @else
-                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    @foreach ($tasks as $task)
-                                        <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm"
-                                               :class="has({{ $task->id }}) ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-slate-300'">
-                                            <input type="checkbox" name="task_ids[]" value="{{ $task->id }}"
-                                                   x-model="taskIds" :disabled="status !== 'present'"
-                                                   class="h-4 w-4 shrink-0 rounded border-slate-300 accent-[var(--brand)]">
-                                            <span>{{ $task->name }}</span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            @endif
-
-                            @error('task_ids')
-                                <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                            @error('task_ids.*')
-                                <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div>
-                            <label for="other-note" class="mb-1.5 block text-sm font-medium">
-                                Kendala / catatan <span class="font-normal text-slate-400">(opsional)</span>
-                            </label>
-                            <textarea id="other-note" name="other_note" rows="2" maxlength="200"
-                                      :disabled="status !== 'present'"
-                                      class="field w-full" style="height: auto"
-                                      placeholder="Contoh: komplain barang rusak, masih nunggu gudang">{{ $oldNote }}</textarea>
-                            @error('other_note')
-                                <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
+            {{-- Tugas + catatan --}}
+            <div x-show="status === 'present'" x-cloak class="overflow-hidden rounded-xl bg-white shadow-[0_2px_12px_rgba(120,90,50,0.06)]">
+                <p class="border-b border-stone-100 px-5 py-4 font-semibold text-stone-800">Tugas yang dikerjakan</p>
+                <div class="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2 xl:grid-cols-3">
+                    @forelse ($tasks as $task)
+                        <label class="{{ $baris }}"
+                               :class="has({{ $task->id }}) ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-stone-200 hover:bg-stone-50'">
+                            <input type="checkbox" name="task_ids[]" value="{{ $task->id }}"
+                                   x-model="taskIds" :disabled="status !== 'present'" class="sr-only">
+                            <span class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-xs"
+                                  :class="has({{ $task->id }}) ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-stone-300 text-transparent'">✓</span>
+                            <span class="text-stone-700">{{ $task->name }}</span>
+                        </label>
+                    @empty
+                        <p class="col-span-full text-sm text-stone-500">
+                            Divisi kamu belum punya tugas aktif. Hubungi admin, atau isi catatan di bawah.
+                        </p>
+                    @endforelse
                 </div>
 
-                <div class="mx-5 border-t border-slate-200"></div>
+                <div class="px-4 pb-4">
+                    <label for="other-note" class="mb-1.5 block text-sm font-medium text-stone-700">
+                        Kendala / catatan <span class="font-normal text-stone-400">(opsional)</span>
+                    </label>
+                    <textarea id="other-note" name="other_note" rows="3" maxlength="200"
+                              :disabled="status !== 'present'"
+                              class="block w-full resize-none rounded-lg border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-700 transition placeholder:text-stone-400 focus:border-[var(--brand)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)]"
+                              placeholder="Contoh: komplain barang rusak, masih nunggu gudang">{{ $oldNote }}</textarea>
+                </div>
+            </div>
 
-                <div class="flex justify-end gap-2 px-6 py-4">
+            {{-- Bawah --}}
+            <div class="flex items-center justify-between gap-3 px-1">
+                <p class="text-sm text-stone-400">
                     @if ($log)
-                        <button type="button" class="btn btn-outline" @click="window.location.reload()">Batal</button>
+                        Sisa waktu edit <span class="font-mono" x-text="countdown"></span>
+                    @else
+                        <span x-show="status === 'present'"><span x-text="taskIds.length"></span> tugas dipilih</span>
                     @endif
-                    <button type="submit" class="btn btn-brand">Simpan</button>
+                </p>
+
+                <div class="flex gap-2">
+                    @if ($log)
+                        <button type="button" @click="window.location.reload()"
+                                class="rounded-lg px-4 py-2 text-sm text-stone-500 hover:bg-stone-100">Batal</button>
+                    @endif
+                    <button type="submit"
+                            class="rounded-lg bg-[var(--brand)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--brand-dark)]">Simpan</button>
                 </div>
-            </form>
-        </div>
+            </div>
+        </form>
     @endif
 
-    {{-- ============ RINGKASAN HARI INI (setelah simpan / read-only) ============ --}}
+    {{-- ============ SUDAH TERSIMPAN ============ --}}
     @if ($log)
-        <div class="card" x-show="!editing" x-cloak>
-            <div class="flex items-center justify-between px-6 py-4">
-                <h2 class="text-lg font-semibold">Hari Ini</h2>
+        <div x-show="!editing" x-cloak class="overflow-hidden rounded-xl bg-white shadow-[0_2px_12px_rgba(120,90,50,0.06)]">
+            <div class="flex items-center justify-between gap-3 border-b border-stone-100 px-5 py-4">
+                <p class="text-sm font-medium text-stone-700">
+                    @if ($log->status === \App\LogStatus::Off)
+                        Off
+                    @else
+                        Masuk · Shift {{ $shiftLabels[$log->shift?->value ?? ''] ?? '-' }}
+                    @endif
+                </p>
 
                 @if ($canEdit)
-                    <button type="button" class="btn btn-outline btn-sm" @click="editing = true">
-                        Edit
-                        <span class="ml-1 font-mono text-slate-500" x-text="countdown"></span>
+                    <button type="button" @click="editing = true"
+                            class="rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-stone-600 hover:bg-stone-50">
+                        Edit <span class="ml-1 font-mono text-stone-400" x-text="countdown"></span>
                     </button>
                 @endif
             </div>
 
-            <div class="mx-5 border-t border-slate-200"></div>
-
-            <div class="space-y-3 px-6 py-5">
-                @if ($log->status === \App\LogStatus::Off)
-                    <div class="flex items-center gap-3">
-                        <span class="badge badge-gray">Off</span>
-                        <p class="text-sm text-slate-500">Kamu Off hari ini. Tidak ada yang perlu diisi.</p>
+            @if ($log->status === \App\LogStatus::Off)
+                <p class="px-5 py-8 text-center text-sm text-stone-500">Hari ini kamu Off. Selamat istirahat.</p>
+            @else
+                @foreach ($log->tasks->sortBy('sort_order') as $task)
+                    <div class="flex items-center gap-3 border-b border-stone-100 px-5 py-3.5 text-sm text-stone-700">
+                        <span class="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-[#CDB58E] bg-[#F4EDE2] text-xs text-[#80603A]">✓</span>
+                        {{ $task->name }}
                     </div>
-                @else
-                    <div class="flex items-center gap-2">
-                        <span class="badge badge-green">Masuk</span>
-                        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{ $shiftColors[$log->shift?->value ?? ''] ?? 'bg-slate-100 text-slate-600' }}">Shift {{ $shiftLabels[$log->shift?->value ?? ''] ?? '-' }}</span>
-                    </div>
+                @endforeach
 
-                    @if ($log->tasks->isNotEmpty())
-                        <div class="flex flex-wrap gap-1.5">
-                            @foreach ($log->tasks->sortBy('sort_order') as $task)
-                                <span class="inline-flex items-center gap-1.5 rounded bg-emerald-100 px-2.5 py-1 text-sm text-emerald-800">
-                                    <svg class="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 20 20" fill="none"
-                                         stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-                                         stroke-linejoin="round"><path d="M4 10l4 4 8-8"/></svg>
-                                    {{ $task->name }}
-                                </span>
-                            @endforeach
-                        </div>
-                    @endif
-
-                    @if ($log->other_note)
-                        <p class="text-sm text-slate-600">
-                            <span class="font-medium text-slate-500">Kendala / catatan:</span> {{ $log->other_note }}
-                        </p>
-                    @endif
+                @if ($log->other_note)
+                    <p class="px-5 py-3.5 text-sm text-stone-500">{{ $log->other_note }}</p>
                 @endif
-            </div>
+            @endif
         </div>
     @endif
 </div>

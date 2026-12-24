@@ -43,19 +43,19 @@
 
 <div x-data="{ sidebar: false }" @keydown.escape.window="sidebar = false">
 
-    {{-- Topbar, cuma muncul di HP/tablet --}}
-    <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
-        <button type="button" @click="sidebar = true" aria-label="Buka menu"
-                class="rounded-md p-2 text-slate-600 hover:bg-slate-50">
-            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
-        </button>
-        <p class="text-sm font-semibold">Millenium Home Center</p>
-    </header>
-
     @include('partials.sidebar')
 
-    <div class="lg:pl-64">
+    <div class="lg:pl-72">
+        {{-- Tombol menu, cuma di HP/tablet --}}
+        <header class="flex items-center gap-3 px-6 pt-4 lg:hidden">
+            <button type="button" @click="sidebar = true" aria-label="Buka menu"
+                    class="-ml-2 rounded-md p-2 text-slate-600 hover:bg-white">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+            </button>
+            <p class="text-sm font-semibold">Millenium Home Center</p>
+        </header>
+
         <main class="mx-auto max-w-6xl px-6 py-8">
             @if (session('success'))
                 <div x-data x-init="window.toast({ type: 'success', title: 'Berhasil', message: @js(session('success')) })"></div>

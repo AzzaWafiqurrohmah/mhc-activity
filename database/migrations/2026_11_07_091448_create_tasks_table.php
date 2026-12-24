@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('division_id')->constrained()->restrictOnDelete();
             $table->string('name');
             $table->string('type', 20);                 // routine | incidental
+             $table->string('module_key')->nullable();
             $table->unsignedSmallInteger('sort_order')->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
